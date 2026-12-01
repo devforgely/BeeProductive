@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="44 -8 232 216" width="232" height="216">
+<title>Golden Confetti New Year Light</title>
+<defs>
+<clipPath id="lamp-shade"><path d="M60.0 192.0A100.0 92.0 0 0 1 260.0 192.0Z"/></clipPath>
+</defs>
+<rect x="156.5" y="8.0" width="7" height="86.0" rx="3.5" fill="#263056"/>
+<path d="M60.0 192.0A100.0 92.0 0 0 1 260.0 192.0Z" fill="#E8B440"/>
+<g clip-path="url(#lamp-shade)"><rect x="58.0" y="164.4" width="204.0" height="3.7" fill="#3E4C82"/><rect x="58.0" y="175.4" width="204.0" height="3.7" fill="#3E4C82"/></g>
+<g clip-path="url(#lamp-shade)"><polygon points="98,143.5 99.83,147.48 104.18,147.99 100.97,150.96 101.82,155.26 98,153.12 94.18,155.26 95.03,150.96 91.82,147.99 96.17,147.48" fill="#3E4C82" stroke="#3E4C82" stroke-width="1.43" stroke-linejoin="round"/><polygon points="129.35,133.64 130.32,137.91 134.46,139.32 130.7,141.56 130.64,145.94 127.35,143.05 123.17,144.35 124.9,140.33 122.37,136.75 126.73,137.15" fill="#3E4C82" stroke="#3E4C82" stroke-width="1.43" stroke-linejoin="round"/><polygon points="194.64,134.06 194.7,138.44 198.46,140.68 194.32,142.09 193.35,146.36 190.73,142.85 186.37,143.25 188.9,139.67 187.17,135.65 191.35,136.95" fill="#3E4C82" stroke="#3E4C82" stroke-width="1.43" stroke-linejoin="round"/><polygon points="225.82,144.74 224.97,149.04 228.18,152.01 223.83,152.52 222,156.5 220.17,152.52 215.82,152.01 219.03,149.04 218.18,144.74 222,146.88" fill="#3E4C82" stroke="#3E4C82" stroke-width="1.43" stroke-linejoin="round"/><rect x="-4" y="-1.68" width="8" height="3.36" rx="1.2" transform="translate(88 185) rotate(30)" fill="#EE7FA0"/><rect x="-4" y="-1.68" width="8" height="3.36" rx="1.2" transform="translate(112 185) rotate(55)" fill="#3E4C82"/><rect x="-4" y="-1.68" width="8" height="3.36" rx="1.2" transform="translate(136 185) rotate(80)" fill="#4FB3B0"/><rect x="-4" y="-1.68" width="8" height="3.36" rx="1.2" transform="translate(160 185) rotate(105)" fill="#EE7FA0"/><rect x="-4" y="-1.68" width="8" height="3.36" rx="1.2" transform="translate(184 185) rotate(130)" fill="#3E4C82"/><rect x="-4" y="-1.68" width="8" height="3.36" rx="1.2" transform="translate(208 185) rotate(155)" fill="#4FB3B0"/><rect x="-4" y="-1.68" width="8" height="3.36" rx="1.2" transform="translate(232 185) rotate(180)" fill="#EE7FA0"/></g>
+<circle cx="160.0" cy="120.0" r="20" fill="#F7D36A"/>
+<path d="M152.0 90.0H168.0L177.0 105.0L143.0 105.0Z" fill="#3E4C82" stroke="#3E4C82" stroke-width="3" stroke-linejoin="round"/>
+</svg>

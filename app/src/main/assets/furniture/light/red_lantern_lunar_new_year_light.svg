@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="44 -8 232 216" width="232" height="216">
+<title>Red Lantern Lunar New Year Light</title>
+<defs>
+<clipPath id="lamp-shade"><path d="M60.0 192.0A100.0 92.0 0 0 1 260.0 192.0Z"/></clipPath>
+</defs>
+<rect x="156.5" y="8.0" width="7" height="86.0" rx="3.5" fill="#8E2620"/>
+<path d="M60.0 192.0A100.0 92.0 0 0 1 260.0 192.0Z" fill="#D9473F"/>
+<g clip-path="url(#lamp-shade)"><rect x="58.0" y="164.4" width="204.0" height="3.7" fill="#E6B03C"/><rect x="58.0" y="175.4" width="204.0" height="3.7" fill="#E6B03C"/></g>
+<g clip-path="url(#lamp-shade)"><circle cx="98" cy="150" r="7" fill="#E6B03C"/><rect x="95.62" y="147.62" width="4.76" height="4.76" fill="#D9473F"/><circle cx="128" cy="140" r="7" fill="#E6B03C"/><rect x="125.62" y="137.62" width="4.76" height="4.76" fill="#D9473F"/><circle cx="192" cy="140" r="7" fill="#E6B03C"/><rect x="189.62" y="137.62" width="4.76" height="4.76" fill="#D9473F"/><circle cx="222" cy="150" r="7" fill="#E6B03C"/><rect x="219.62" y="147.62" width="4.76" height="4.76" fill="#D9473F"/><polygon points="88,180.4 91.31,185 88,189.6 84.69,185" fill="#E6B03C"/><polygon points="112,180.4 115.31,185 112,189.6 108.69,185" fill="#E6B03C"/><polygon points="136,180.4 139.31,185 136,189.6 132.69,185" fill="#E6B03C"/><polygon points="160,180.4 163.31,185 160,189.6 156.69,185" fill="#E6B03C"/><polygon points="184,180.4 187.31,185 184,189.6 180.69,185" fill="#E6B03C"/><polygon points="208,180.4 211.31,185 208,189.6 204.69,185" fill="#E6B03C"/><polygon points="232,180.4 235.31,185 232,189.6 228.69,185" fill="#E6B03C"/></g>
+<circle cx="160.0" cy="120.0" r="20" fill="#F2C44A"/>
+<path d="M152.0 90.0H168.0L177.0 105.0L143.0 105.0Z" fill="#E6B03C" stroke="#E6B03C" stroke-width="3" stroke-linejoin="round"/>
+</svg>
