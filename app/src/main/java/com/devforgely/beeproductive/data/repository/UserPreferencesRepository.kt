@@ -10,7 +10,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 data class HivePrefs(
-    val dusk: Boolean = false,
     val onboardingComplete: Boolean = false,
     val morningNotes: Boolean = true,
     val eveningNotes: Boolean = false,
@@ -26,7 +25,6 @@ class UserPreferencesRepository @Inject constructor(
 ) {
     val prefs: Flow<HivePrefs> = dataStore.data.map { store ->
         HivePrefs(
-            dusk = store[UserPreferencesKeys.DUSK_MODE] ?: false,
             onboardingComplete = store[UserPreferencesKeys.ONBOARDING_COMPLETE] ?: false,
             morningNotes = store[UserPreferencesKeys.MORNING_NOTES] ?: true,
             eveningNotes = store[UserPreferencesKeys.EVENING_NOTES] ?: false,
@@ -41,8 +39,6 @@ class UserPreferencesRepository @Inject constructor(
         it[UserPreferencesKeys.USER_NAME] = userName
         it[UserPreferencesKeys.BEE_PRONOUN] = pronoun
     }
-
-    suspend fun setDusk(enabled: Boolean) = edit { it[UserPreferencesKeys.DUSK_MODE] = enabled }
 
     suspend fun setOnboardingComplete() = edit {
         it[UserPreferencesKeys.ONBOARDING_COMPLETE] = true

@@ -21,6 +21,7 @@ object DatabaseModule {
             AppDatabase::class.java,
             "bee_hive.db",
         )
+            .addMigrations(MIGRATION_6_7, MIGRATION_7_8)
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
     }

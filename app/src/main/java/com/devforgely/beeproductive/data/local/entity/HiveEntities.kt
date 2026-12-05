@@ -10,10 +10,12 @@ data class BeeProfileEntity(
     val name: String,
     val personality: String,
     val outfitId: String?,
-    val decorationId: String?,
-    val themeId: String?,
     val wallpaperId: String? = null,
     val flooringId: String? = null,
+    val bedId: String? = null,
+    val doorId: String? = null,
+    val windowId: String? = null,
+    val lightId: String? = null,
 )
 
 @Entity(tableName = "cycles")

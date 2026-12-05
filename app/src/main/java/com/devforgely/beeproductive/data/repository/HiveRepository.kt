@@ -101,10 +101,12 @@ class HiveRepository @Inject constructor(
                 name = draft.name.trim().ifBlank { "Clover" },
                 personality = draft.personality.name,
                 outfitId = null,
-                decorationId = null,
-                themeId = null,
                 wallpaperId = null,
                 flooringId = null,
+                bedId = null,
+                doorId = null,
+                windowId = null,
+                lightId = null,
             ),
         )
         val cycleId = insertActiveCycle(
@@ -244,12 +246,20 @@ class HiveRepository @Inject constructor(
         val item = CosmeticCatalog.find(cosmeticId) ?: return
         val updated = when (item.kind) {
             CosmeticKind.OUTFIT -> bee.copy(outfitId = item.id)
-            CosmeticKind.DECORATION -> bee.copy(decorationId = item.id)
-            CosmeticKind.THEME -> bee.copy(themeId = item.id)
+            CosmeticKind.FURNITURE -> bee.withFurniture(item.id)
             CosmeticKind.WALLPAPER -> bee.copy(wallpaperId = item.id)
             CosmeticKind.FLOORING -> bee.copy(flooringId = item.id)
+            CosmeticKind.TRAVEL -> bee
         }
         dao.upsertBee(updated)
+    }
+
+    private fun BeeProfileEntity.withFurniture(id: String): BeeProfileEntity = when {
+        id.startsWith("furniture/bed/") -> copy(bedId = id)
+        id.startsWith("furniture/door/") -> copy(doorId = id)
+        id.startsWith("furniture/window/") -> copy(windowId = id)
+        id.startsWith("furniture/light/") -> copy(lightId = id)
+        else -> this
     }
 
     private suspend fun insertActiveCycle(
@@ -368,10 +378,12 @@ private fun Header.toSnapshot(
                 name = it.name,
                 personality = BeePersonality.valueOf(it.personality),
                 outfitId = it.outfitId,
-                decorationId = it.decorationId,
-                themeId = it.themeId,
                 wallpaperId = it.wallpaperId,
                 flooringId = it.flooringId,
+                bedId = it.bedId,
+                doorId = it.doorId,
+                windowId = it.windowId,
+                lightId = it.lightId,
             )
         },
         cycle = cycleView,

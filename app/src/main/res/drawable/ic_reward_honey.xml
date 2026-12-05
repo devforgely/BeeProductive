@@ -3,14 +3,59 @@
     android:height="36dp"
     android:viewportWidth="36"
     android:viewportHeight="36">
+
+    <!-- Soft warm drop shadow -->
     <path
-        android:fillColor="#33C9842A"
-        android:pathData="M18,5.38 L31.09,12.94 L31.09,28.06 L18,35.62 L4.91,28.06 L4.91,12.94 Z" />
+        android:fillColor="#3392400E"
+        android:pathData="M18,5 L30.56,12.25 L30.56,26.75 L18,34 L5.44,26.75 L5.44,12.25 Z" />
+
+    <!-- Outer hexagon base -->
     <path
-        android:fillColor="#F6C445"
-        android:pathData="M18,3.88 L31.09,11.44 L31.09,26.56 L18,34.12 L4.91,26.56 L4.91,11.44 Z" />
+        android:fillColor="#F59E0B"
+        android:pathData="M18,3 L30.56,10.25 L30.56,24.75 L18,32 L5.44,24.75 L5.44,10.25 Z" />
+
+    <!-- Top bevel highlight (catches light) -->
     <path
-        android:fillAlpha="0.85"
-        android:fillColor="#FFE59A"
-        android:pathData="M18,9.93 L24.29,13.56 L24.29,20.82 L18,24.44 L11.71,20.82 L11.71,13.56 Z" />
+        android:fillColor="#FDE68A"
+        android:pathData="M5.44,10.25 L18,3 L30.56,10.25 L27.09,12.25 L18,7 L8.91,12.25 Z" />
+
+    <!-- Right & bottom-right shadow bevel -->
+    <path
+        android:fillColor="#B45309"
+        android:pathData="M30.56,10.25 L30.56,24.75 L18,32 L18,28 L27.09,22.75 L27.09,12.25 Z" />
+
+    <!-- Bottom-left mid-tone bevel -->
+    <path
+        android:fillColor="#D97706"
+        android:pathData="M5.44,24.75 L18,32 L18,28 L8.91,22.75 Z" />
+
+    <!-- Inner golden honey pool -->
+    <path
+        android:fillColor="#FBBF24"
+        android:strokeColor="#FEF3C7"
+        android:strokeWidth="0.75"
+        android:pathData="M18,7 L27.09,12.25 L27.09,22.75 L18,28 L8.91,22.75 L8.91,12.25 Z" />
+
+    <!-- Glossy liquid honey highlight -->
+    <path
+        android:strokeColor="#FFFBEB"
+        android:strokeAlpha="0.8"
+        android:strokeWidth="1.9"
+        android:strokeLineCap="round"
+        android:pathData="M11.6,17.2 C11.6,13.9 13.8,11.4 17.0,10.6" />
+
+    <!-- Small specular dot -->
+    <path
+        android:strokeColor="#FFFBEB"
+        android:strokeAlpha="0.8"
+        android:strokeWidth="1.9"
+        android:strokeLineCap="round"
+        android:pathData="M11.6,20.2 L11.6,20.3" />
+
+    <!-- Crisp outer border -->
+    <path
+        android:strokeColor="#92400E"
+        android:strokeWidth="0.9"
+        android:strokeLineJoin="round"
+        android:pathData="M18,3 L30.56,10.25 L30.56,24.75 L18,32 L5.44,24.75 L5.44,10.25 Z" />
 </vector>

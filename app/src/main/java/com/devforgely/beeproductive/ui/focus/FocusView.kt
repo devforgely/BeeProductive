@@ -1,6 +1,8 @@
 package com.devforgely.beeproductive.ui.focus
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseInOutSine
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -25,12 +27,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -43,53 +48,63 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.devforgely.beeproductive.R
 import com.devforgely.beeproductive.core.theme.RubikFontFamily
-import com.devforgely.beeproductive.core.theme.isDuskTheme
 import com.devforgely.beeproductive.domain.model.HoneyRules
 import com.devforgely.beeproductive.domain.model.LifeArea
 import com.devforgely.beeproductive.ui.HiveViewModel
 import com.devforgely.beeproductive.ui.common.areaVisual
 import kotlinx.coroutines.delay
 import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.time.Duration.Companion.seconds
+import androidx.compose.ui.graphics.shadow.Shadow as DropShadow
 
-private const val FocusSeconds = 25 * 60
+private const val JarFillDrops = 100
 
 private val JarInk = Color(0xFF4A3218)
 private val BeeYellow = Color(0xFFFFD34A)
-private val BeeStripe = Color(0xFF5A3A1C)
 private val HoneyLight = Color(0xFFFFE08A)
 private val Honey = Color(0xFFF6B423)
 private val HoneyDeep = Color(0xFFE89412)
@@ -98,7 +113,11 @@ private val GrassDeep = Color(0xFF8FCB45)
 private val Stem = Color(0xFF6EAF3A)
 private val Leaf = Color(0xFF8BC34A)
 private val PetalPink = Color(0xFFF7A8C8)
+private val PetalLavender = Color(0xFFC5B4F0)
+private val PetalCream = Color(0xFFFFF4C8)
 private val WarmShadow = Color(0xFF8A4E10)
+private val SceneCream = Color(0xFFFFFBF3)
+private val SceneCreamWarm = Color(0xFFFFF1D4)
 
 private data class FocusColors(
     val top: Color,
@@ -114,35 +133,19 @@ private data class FocusColors(
     val buttonInk: Color,
 )
 
-private fun focusColors(night: Boolean) = if (night) {
-    FocusColors(
-        top = Color(0xFF4A341C),
-        bottom = Color(0xFF2A1E12),
-        comb = Color.White.copy(alpha = 0.07f),
-        title = Color(0xFFFFF6E8),
-        subtitle = Color(0xFFFFF6E8).copy(alpha = 0.72f),
-        timer = Color(0xFFFFF6E8),
-        footer = Color(0xFFFFF6E8).copy(alpha = 0.82f),
-        chip = Color(0xFF3A3128),
-        chipInk = Color(0xFFFFF3E2),
-        button = Color(0xFFFFF6E8),
-        buttonInk = Color(0xFFC9842A),
-    )
-} else {
-    FocusColors(
-        top = Color(0xFFFFB133),
-        bottom = Color(0xFFF39C14),
-        comb = Color.White.copy(alpha = 0.20f),
-        title = Color.White,
-        subtitle = Color.White.copy(alpha = 0.84f),
-        timer = Color.White,
-        footer = Color.White.copy(alpha = 0.94f),
-        chip = Color.White,
-        chipInk = Color(0xFF6A3E10),
-        button = Color(0xFFFFF8EE),
-        buttonInk = Color(0xFFE09416),
-    )
-}
+private val FocusPalette = FocusColors(
+    top = Color(0xFFFFB133),
+    bottom = Color(0xFFF39C14),
+    comb = Color.White.copy(alpha = 0.20f),
+    title = Color.White,
+    subtitle = Color.White,
+    timer = Color.White,
+    footer = Color.White.copy(alpha = 0.94f),
+    chip = Color.White,
+    chipInk = Color(0xFF6A3E10),
+    button = Color(0xFFFFF8EE),
+    buttonInk = Color(0xFFE09416),
+)
 
 @Composable
 fun FocusView(
@@ -150,70 +153,68 @@ fun FocusView(
     viewModel: HiveViewModel = hiltViewModel(),
 ) {
     val snapshot by viewModel.snapshot.collectAsState()
-    val areas = snapshot.questAreas
-    var selected by remember(areas) { mutableStateOf(areas.firstOrNull()) }
-    var remaining by remember { mutableIntStateOf(FocusSeconds) }
+    var selected by remember {
+        mutableStateOf(snapshot.questAreas.firstOrNull() ?: LifeArea.MIND_FOCUS)
+    }
     var running by remember { mutableStateOf(false) }
-    var focusedSeconds by remember { mutableIntStateOf(0) }
+    var elapsed by remember { mutableIntStateOf(0) }
     val beeName = snapshot.bee?.name?.takeIf { it.isNotBlank() } ?: "Bumble"
     val fill by animateFloatAsState(
-        targetValue = 0.46f + 0.38f * (1f - remaining / FocusSeconds.toFloat()),
+        targetValue = ((elapsed / (HoneyRules.FOCUS_BLOCK_MINUTES * 60)) / JarFillDrops.toFloat())
+            .coerceAtMost(1f),
         animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
         label = "honey-level",
     )
 
     LaunchedEffect(running) {
         val block = HoneyRules.FOCUS_BLOCK_MINUTES * 60
-        while (running && remaining > 0) {
+        while (running) {
             delay(1.seconds)
-            remaining -= 1
-            focusedSeconds += 1
-            if (focusedSeconds % block == 0) {
+            elapsed += 1
+            if (elapsed % block == 0) {
                 viewModel.grantFocusBlock()
             }
-            if (remaining <= 0) running = false
         }
     }
 
     FocusScreen(
         beeName = beeName,
         area = selected,
-        areas = areas,
-        remaining = remaining,
+        elapsed = elapsed,
         running = running,
         fill = fill,
         onBack = onBack,
         onSelect = { selected = it },
-        onStart = {
-            remaining = FocusSeconds
-            focusedSeconds = 0
-            running = true
-        },
+        onToggle = { running = !running },
     )
 }
 
 @Composable
 private fun FocusScreen(
     beeName: String,
-    area: LifeArea?,
-    areas: List<LifeArea>,
-    remaining: Int,
+    area: LifeArea,
+    elapsed: Int,
     running: Boolean,
     fill: Float,
     onBack: () -> Unit,
     onSelect: (LifeArea) -> Unit,
-    onStart: () -> Unit,
+    onToggle: () -> Unit,
 ) {
-    val colors = focusColors(isDuskTheme())
+    val colors = FocusPalette
+    val headingShadow = Shadow(
+        color = WarmShadow.copy(alpha = 0.55f),
+        offset = Offset(0f, 2f),
+        blurRadius = 12f,
+    )
     val motion = rememberInfiniteTransition(label = "focus-motion")
-    val hover by motion.animateFloat(
+    val fly by motion.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2200, easing = EaseInOutSine),
-            repeatMode = RepeatMode.Reverse,
+            animation = tween(durationMillis = 7800, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
         ),
-        label = "hover",
+        label = "fly",
     )
     val flap by motion.animateFloat(
         initialValue = 0f,
@@ -233,41 +234,85 @@ private fun FocusScreen(
         ),
         label = "drift",
     )
-    val drip by motion.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1100, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "drip",
-    )
+    val blockSeconds = HoneyRules.FOCUS_BLOCK_MINUTES * 60
+    val ringProgress = remember { Animatable(1f) }
+    val dropFall = remember { Animatable(1f) }
+    val completedDrops = elapsed / blockSeconds
+    LaunchedEffect(completedDrops) {
+        if (completedDrops <= 0) return@LaunchedEffect
+        dropFall.snapTo(0f)
+        dropFall.animateTo(
+            1f,
+            tween(durationMillis = 920, easing = FastOutLinearInEasing),
+        )
+    }
+    LaunchedEffect(elapsed, running) {
+        val notStarted = elapsed == 0 && !running
+        val lap = elapsed % blockSeconds
+        val target = if (notStarted) {
+            1f
+        } else {
+            ((lap + if (running) 1 else 0) / blockSeconds.toFloat()).coerceAtMost(1f)
+        }
+        if (target < ringProgress.value - 0.5f) {
+            ringProgress.snapTo(0f)
+        }
+        ringProgress.animateTo(
+            targetValue = target,
+            animationSpec = tween(
+                durationMillis = if (running) 1000 else 280,
+                easing = LinearEasing,
+            ),
+        )
+    }
 
-    Box(Modifier.fillMaxSize()) {
-        FocusBackdrop(colors, drift)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = 0.16f).compositeOver(colors.top),
+                    0.42f to lerp(colors.top, colors.bottom, 0.42f),
+                    1f to colors.bottom,
+                ),
+            )
+            .drawBehind {
+                val shift = (drift - 0.5f) * 18.dp.toPx()
+                drawHoneycomb(
+                    radius = 34.dp.toPx(),
+                    color = colors.comb,
+                    stroke = 1.6.dp.toPx(),
+                    offset = Offset(shift, shift * 0.45f),
+                )
+            },
+    ) {
         Column(
             Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .padding(horizontal = 24.dp)
                 .padding(top = 6.dp, bottom = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.fillMaxWidth()) {
-                BackChevron(
-                    onBack = onBack,
-                    modifier = Modifier.align(Alignment.CenterStart),
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BackChevron(onBack = onBack, shadow = headingShadow)
+                Text(
+                    text = "Start collecting honey!",
+                    modifier = Modifier.weight(1f),
+                    color = colors.title,
+                    fontFamily = RubikFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 24.sp,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 28.sp,
+                    style = TextStyle(shadow = headingShadow),
                 )
+                Spacer(Modifier.size(40.dp))
             }
-            Text(
-                text = "Start collecting honey!",
-                modifier = Modifier.fillMaxWidth(),
-                color = colors.title,
-                fontFamily = RubikFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 24.sp,
-                textAlign = TextAlign.Center,
-                lineHeight = 28.sp,
-            )
             Text(
                 text = "Stay focused and $beeName fills the jar",
                 modifier = Modifier.padding(top = 4.dp, start = 12.dp, end = 12.dp),
@@ -277,6 +322,7 @@ private fun FocusScreen(
                 fontSize = 15.sp,
                 lineHeight = 20.sp,
                 textAlign = TextAlign.Center,
+                style = TextStyle(shadow = headingShadow),
             )
             BoxWithConstraints(
                 Modifier
@@ -284,13 +330,14 @@ private fun FocusScreen(
                     .fillMaxWidth()
                     .padding(vertical = 8.dp),
             ) {
-                val side = minOf(maxWidth, maxHeight, 320.dp)
+                val side = minOf(maxWidth, maxHeight, 400.dp)
                 CollectingBadge(
                     fill = fill,
-                    hover = hover,
+                    fly = fly,
                     flap = flap,
-                    drip = drip,
-                    pouring = running,
+                    flying = running,
+                    dropT = dropFall.value,
+                    progress = ringProgress.value,
                     beeName = beeName,
                     modifier = Modifier
                         .size(side)
@@ -299,18 +346,17 @@ private fun FocusScreen(
             }
             AreaChip(
                 area = area,
-                areas = areas,
                 colors = colors,
                 onSelect = onSelect,
             )
             Text(
-                text = "%02d:%02d".format(remaining / 60, remaining % 60),
+                text = "%02d:%02d".format(elapsed / 60, elapsed % 60),
                 modifier = Modifier
                     .padding(top = 6.dp, bottom = 4.dp)
                     .semantics {
-                        contentDescription = "%d minutes and %d seconds remaining".format(
-                            remaining / 60,
-                            remaining % 60,
+                        contentDescription = "%d minutes and %d seconds focused".format(
+                            elapsed / 60,
+                            elapsed % 60,
                         )
                     },
                 color = colors.timer,
@@ -319,17 +365,20 @@ private fun FocusScreen(
                 fontSize = 76.sp,
                 lineHeight = 80.sp,
                 letterSpacing = (-1.5).sp,
+                style = TextStyle(shadow = headingShadow),
             )
             CollectButton(
                 running = running,
+                elapsed = elapsed,
                 colors = colors,
-                onClick = onStart,
+                onClick = onToggle,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
             )
             HoneyPace(
                 colors = colors,
+                shadow = headingShadow,
                 modifier = Modifier.padding(top = 14.dp),
             )
         }
@@ -337,117 +386,115 @@ private fun FocusScreen(
 }
 
 @Composable
-private fun FocusBackdrop(colors: FocusColors, drift: Float) {
-    Canvas(Modifier.fillMaxSize()) {
-        drawRect(Brush.verticalGradient(listOf(colors.top, colors.bottom)))
-        drawRect(
-            Brush.verticalGradient(
-                listOf(Color.White.copy(alpha = 0.16f), Color.Transparent),
-                endY = size.height * 0.42f,
-            ),
-        )
-        val shift = (drift - 0.5f) * 18.dp.toPx()
-        drawHoneycomb(
-            radius = 34.dp.toPx(),
-            color = colors.comb,
-            stroke = 1.6.dp.toPx(),
-            offset = Offset(shift, shift * 0.45f),
-        )
-    }
-}
-
-@Composable
 private fun CollectingBadge(
     fill: Float,
-    hover: Float,
+    fly: Float,
     flap: Float,
-    drip: Float,
-    pouring: Boolean,
+    flying: Boolean,
+    dropT: Float,
+    progress: Float,
     beeName: String,
     modifier: Modifier = Modifier,
 ) {
-    Canvas(
+    Box(
         modifier.semantics { contentDescription = "$beeName filling a honey jar" },
+        contentAlignment = Alignment.Center,
     ) {
-        drawCollectingScene(fill, hover, flap, drip, pouring)
+        Box(
+            Modifier
+                .fillMaxSize(0.91f)
+                .dropShadow(
+                    shape = CircleShape,
+                    shadow = DropShadow(
+                        radius = 10.dp,
+                        color = WarmShadow,
+                        spread = 0.dp,
+                        offset = DpOffset(0.dp, 4.dp),
+                        alpha = 0.22f,
+                    ),
+                ),
+        )
+        Canvas(Modifier.fillMaxSize()) {
+            drawCollectingScene(fill, fly, flap, flying, dropT, progress)
+        }
     }
 }
 
 private fun DrawScope.drawCollectingScene(
     fill: Float,
-    hover: Float,
+    fly: Float,
     flap: Float,
-    drip: Float,
-    pouring: Boolean,
+    flying: Boolean,
+    dropT: Float,
+    progress: Float,
 ) {
     val scene = size.minDimension
     val center = Offset(size.width / 2f, size.height / 2f)
-    val radius = scene * 0.46f
-    val hoverPx = (hover - 0.5f) * 8.dp.toPx()
+    val badgeRadius = scene * 0.04f
+    val ringThickness = 16.dp.toPx()
+    val outerRadius = scene * 0.5f - (badgeRadius - ringThickness / 2f)
+    val radius = outerRadius - ringThickness
 
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(WarmShadow.copy(alpha = 0.22f), Color.Transparent),
-            center = center + Offset(0f, 10.dp.toPx()),
-            radius = radius * 1.08f,
-        ),
-        radius = radius * 1.08f,
-        center = center + Offset(0f, 10.dp.toPx()),
-    )
-    drawCircle(Color(0xFFFFF8EE), radius, center)
-    val innerRadius = radius * 0.90f
-    val inner = Path().apply { addOval(Rect(center, innerRadius)) }
-    drawPath(inner, Color(0xFFFFF1D4))
-    clipPath(inner) {
-        drawHoneycomb(
-            radius = innerRadius / 4.6f,
-            color = Color(0xFFE7BE74).copy(alpha = 0.95f),
-            stroke = 1.5.dp.toPx(),
-            fill = Color(0xFFFFE3A8).copy(alpha = 0.45f),
-        )
+    val sceneClip = Path().apply { addOval(Rect(center, radius)) }
+    drawPath(sceneClip, sceneSkyBrush(center, radius))
+    clipPath(sceneClip) {
         drawOval(
             GrassDeep,
-            topLeft = Offset(center.x - radius * 0.78f, center.y + radius * 0.42f),
-            size = Size(radius * 1.56f, radius * 0.40f),
+            topLeft = Offset(center.x - radius * 0.82f, center.y + radius * 0.38f),
+            size = Size(radius * 1.64f, radius * 0.44f),
         )
         drawOval(
             Grass,
-            topLeft = Offset(center.x - radius * 0.70f, center.y + radius * 0.40f),
-            size = Size(radius * 1.40f, radius * 0.32f),
+            topLeft = Offset(center.x - radius * 0.74f, center.y + radius * 0.36f),
+            size = Size(radius * 1.48f, radius * 0.36f),
         )
     }
 
-    val jarW = scene * 0.36f
-    val jarH = scene * 0.33f
+    val meadow = center.y + radius * 0.62f
+    flower(Offset(center.x - radius * 0.70f, meadow - radius * 0.02f), PetalPink, 5, scene * 0.11f, false)
+    flower(Offset(center.x + radius * 0.68f, meadow), Color.White, 6, scene * 0.10f, true)
+    flower(Offset(center.x - radius * 0.42f, meadow + radius * 0.02f), PetalLavender, 5, scene * 0.09f, false)
+
+    val jarW = scene * 0.18f
+    val jarH = scene * 0.165f
     val jarLeft = center.x - jarW / 2f
-    val jarTop = center.y - jarH * 0.16f
-    drawJar(jarLeft, jarTop, jarW, jarH, fill, pouring, drip)
+    val jarTop = center.y + radius * 0.10f
+    drawJar(jarLeft, jarTop, jarW, jarH, fill)
 
-    flower(
-        stemBase = Offset(center.x - radius * 0.62f, center.y + radius * 0.62f),
-        petal = PetalPink,
-        petals = 5,
-        height = scene * 0.10f,
-        outlined = false,
-    )
-    flower(
-        stemBase = Offset(center.x + radius * 0.58f, center.y + radius * 0.64f),
-        petal = Color.White,
-        petals = 6,
-        height = scene * 0.09f,
-        outlined = true,
-    )
+    flower(Offset(center.x - radius * 0.58f, meadow + radius * 0.06f), PetalCream, 6, scene * 0.08f, false)
+    flower(Offset(center.x - radius * 0.22f, meadow + radius * 0.08f), Color.White, 5, scene * 0.075f, true)
+    flower(Offset(center.x + radius * 0.22f, meadow + radius * 0.07f), PetalPink, 5, scene * 0.085f, false)
+    flower(Offset(center.x + radius * 0.48f, meadow + radius * 0.05f), PetalLavender, 6, scene * 0.09f, false)
+    flower(Offset(center.x + radius * 0.08f, meadow + radius * 0.09f), BeeYellow, 6, scene * 0.07f, false)
 
-    val beeSize = scene * 0.28f
-    val beeCenter = Offset(jarLeft + jarW * 0.78f, jarTop - scene * 0.145f + hoverPx)
-    drawBee(beeCenter, beeSize, flap)
-    val wand = Offset(beeCenter.x - beeSize * 0.28f, beeCenter.y + beeSize * 0.34f)
-    val spout = Offset(jarLeft + jarW * 0.46f, jarTop + jarH * 0.04f)
-    drawHoneyStream(wand, spout, drip, pouring)
-    drawHexBadge(
-        center + Offset(radius * 0.84f, -radius * 0.02f + -hoverPx * 0.45f),
-        scene * 0.055f,
+    val beeSize = scene * 0.18f
+    val rest = Offset(center.x + radius * 0.05f, jarTop - beeSize * 0.38f)
+    val (beeCenter, bank) = if (flying) {
+        val orbit = fly * 2f * PI.toFloat()
+        val pos = Offset(
+            center.x + sin(orbit) * radius * 0.40f,
+            center.y - radius * 0.10f + sin(orbit * 2f) * radius * 0.22f,
+        )
+        val lookAhead = orbit + 0.12f
+        val ahead = Offset(
+            center.x + sin(lookAhead) * radius * 0.40f,
+            center.y - radius * 0.10f + sin(lookAhead * 2f) * radius * 0.22f,
+        )
+        val tilt = (atan2(ahead.y - pos.y, ahead.x - pos.x) * 180f / PI.toFloat())
+            .coerceIn(-20f, 20f)
+        pos to tilt
+    } else {
+        rest to 0f
+    }
+    drawBee(beeCenter, beeSize, if (flying) flap else 0.5f, bank)
+    val lidTop = jarTop - jarH * 0.13f * 0.72f
+    drawFallingDrop(
+        from = Offset(beeCenter.x, beeCenter.y + beeSize * 0.22f),
+        to = Offset(center.x, lidTop),
+        t = dropT,
+        radius = scene * 0.018f,
     )
+    drawFocusRing(center, outerRadius, radius, progress, badgeRadius)
 }
 
 private fun DrawScope.drawJar(
@@ -455,201 +502,350 @@ private fun DrawScope.drawJar(
     top: Float,
     width: Float,
     height: Float,
-    fill: Float,
-    pouring: Boolean,
-    drip: Float,
+    fill: Float, // 0f..1f
+    layers: Int = 5,
 ) {
-    val corner = width * 0.18f
-    val body = Path().apply {
-        addRoundRect(
-            RoundRect(
-                rect = Rect(Offset(left, top), Size(width, height)),
-                cornerRadius = CornerRadius(corner, corner),
-            ),
-        )
-    }
-    drawOval(
-        Color(0x22000000),
-        topLeft = Offset(left + width * 0.08f, top + height - width * 0.04f),
-        size = Size(width * 0.84f, height * 0.14f),
-    )
-    drawPath(body, Color(0xFFFFFBF6))
-    val surface = top + height * (1f - fill.coerceIn(0.08f, 0.92f))
-    val wobble = if (pouring) sin(drip * PI * 2.0).toFloat() * 2.5.dp.toPx() else 0f
-    clipPath(body) {
-        val honeyPath = Path().apply {
-            moveTo(left - 4f, top + height + 8f)
-            lineTo(left - 4f, surface)
-            val segments = 3
-            val seg = (width + 8f) / segments
-            for (index in 0 until segments) {
-                val x0 = left - 4f + seg * index
-                quadraticTo(
-                    x0 + seg * 0.5f,
-                    surface + (if (index % 2 == 0) -5.dp.toPx() else 4.dp.toPx()) + wobble,
-                    x0 + seg,
-                    surface,
-                )
-            }
-            lineTo(left + width + 4f, top + height + 8f)
-            close()
-        }
-        drawPath(
-            honeyPath,
-            Brush.verticalGradient(
-                listOf(HoneyLight, Honey, HoneyDeep),
-                startY = surface,
-                endY = top + height,
-            ),
-        )
-        drawRoundRect(
-            Color.White.copy(alpha = 0.40f),
-            topLeft = Offset(left + width * 0.12f, top + height * 0.14f),
-            size = Size(width * 0.065f, height * 0.34f),
-            cornerRadius = CornerRadius(width * 0.04f, width * 0.04f),
-        )
-    }
-    val emblem = width * 0.15f
-    drawPath(hexagon(Offset(left + width / 2f, top + height * 0.56f), emblem), Color(0xFFFFF8EE))
-    drawPath(
-        hexagon(Offset(left + width / 2f, top + height * 0.56f), emblem),
-        Color(0xFFC9842A),
-        style = Stroke(width = width * 0.018f, join = StrokeJoin.Round),
-    )
-    drawPath(body, JarInk, style = Stroke(width = width * 0.038f, join = StrokeJoin.Round))
+    val neckInset = width * 0.14f
+    val neckHeight = height * 0.10f
+    val shoulderY = top + neckHeight + height * 0.12f
+    val bottom = top + height
+    val right = left + width
+    val corner = width * 0.20f
 
-    val lidH = height * 0.15f
-    val lidTop = top - lidH * 0.55f
-    val lidLeft = left - width * 0.045f
-    val lidSize = Size(width * 1.09f, lidH)
-    val lidRadius = CornerRadius(lidH * 0.42f, lidH * 0.42f)
+    // 1. Soft ground shadow
+    drawOval(
+        color = Color(0x1F000000),
+        topLeft = Offset(left + width * 0.06f, bottom - height * 0.05f),
+        size = Size(width * 0.88f, height * 0.13f),
+    )
+
+    // 2. Classic jar silhouette (neck -> rounded shoulders -> tapered base)
+    val body = Path().apply {
+        moveTo(left + neckInset, top)
+        lineTo(right - neckInset, top)
+        lineTo(right - neckInset, top + neckHeight)
+        // Right shoulder
+        cubicTo(
+            right - neckInset, shoulderY * 0.5f + (top + neckHeight) * 0.5f,
+            right, top + neckHeight,
+            right, shoulderY,
+        )
+        // Right wall & bottom-right curve
+        lineTo(right, bottom - corner)
+        cubicTo(right, bottom, right - corner * 0.35f, bottom, right - corner, bottom)
+        // Bottom & bottom-left curve
+        lineTo(left + corner, bottom)
+        cubicTo(left + corner * 0.35f, bottom, left, bottom, left, bottom - corner)
+        // Left wall & left shoulder
+        lineTo(left, shoulderY)
+        cubicTo(
+            left, top + neckHeight,
+            left + neckInset, shoulderY * 0.5f + (top + neckHeight) * 0.5f,
+            left + neckInset, top + neckHeight,
+        )
+        close()
+    }
+
+    // 3. Glass base fill (subtle warm tint)
+    drawPath(
+        path = body,
+        brush = Brush.horizontalGradient(
+            colors = listOf(Color(0xFFFFFDF9), Color(0xFFFDF5E8), Color(0xFFF5E9D6)),
+            startX = left,
+            endX = right,
+        ),
+    )
+
+    // 4. Layer-by-layer honey fill
+    val clampedFill = fill.coerceIn(0f, 1f)
+    val fillableTop = top + neckHeight + height * 0.04f
+    val fillableHeight = bottom - fillableTop
+    val layerHeight = fillableHeight / layers
+    val totalFillHeight = fillableHeight * clampedFill
+
+    val layerColors = listOf(
+        HoneyDeep,
+        Color(0xFFD9821E),
+        Honey,
+        Color(0xFFF4B63D),
+        HoneyLight,
+    )
+
+    if (clampedFill > 0f) {
+        clipPath(body) {
+            for (i in 0 until layers) {
+                val layerBottom = bottom - i * layerHeight
+                val filledInThisLayer = (totalFillHeight - i * layerHeight).coerceIn(0f, layerHeight)
+
+                if (filledInThisLayer <= 0f) break
+
+                val currentTop = layerBottom - filledInThisLayer
+                val baseColor = layerColors[i % layerColors.size]
+
+                // Main honey band
+                drawRect(
+                    color = baseColor,
+                    topLeft = Offset(left, currentTop),
+                    size = Size(width, filledInThisLayer + 1f), // +1f avoids hairline gaps
+                )
+
+                // Subtle divider line between completed layers
+                if (i > 0) {
+                    drawLine(
+                        color = JarInk.copy(alpha = 0.14f),
+                        start = Offset(left, layerBottom),
+                        end = Offset(right, layerBottom),
+                        strokeWidth = width * 0.012f,
+                    )
+                }
+
+                // Top surface highlight (meniscus) on the active top layer
+                val isTopLayer = (i == layers - 1) || (totalFillHeight <= (i + 1) * layerHeight)
+                if (isTopLayer) {
+                    drawRect(
+                        color = Color.White.copy(alpha = 0.28f),
+                        topLeft = Offset(left, currentTop),
+                        size = Size(width, height * 0.022f),
+                    )
+                }
+            }
+
+            // Soft inner right-side shading for 3D roundness
+            drawRect(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(Color.Transparent, Color(0x18000000)),
+                    startX = left + width * 0.72f,
+                    endX = right,
+                ),
+                topLeft = Offset(left + width * 0.72f, top),
+                size = Size(width * 0.28f, height),
+            )
+        }
+    }
+
+    // 5. Glass highlights (drawn outside fill check so empty jar still looks like glass)
+    val highlightLeft = left + width * 0.11f
+    drawRoundRect(
+        color = Color.White.copy(alpha = 0.55f),
+        topLeft = Offset(highlightLeft, shoulderY + height * 0.03f),
+        size = Size(width * 0.065f, height * 0.34f),
+        cornerRadius = CornerRadius(width * 0.04f, width * 0.04f),
+    )
+    drawRoundRect(
+        color = Color.White.copy(alpha = 0.55f),
+        topLeft = Offset(highlightLeft, shoulderY + height * 0.42f),
+        size = Size(width * 0.065f, height * 0.07f),
+        cornerRadius = CornerRadius(width * 0.04f, width * 0.04f),
+    )
+
+    // 6. Jar outline
+    drawPath(
+        path = body,
+        color = JarInk,
+        style = Stroke(width = width * 0.036f, join = StrokeJoin.Round),
+    )
+
+    // 7. Illustrated lid (collar + ribbed cap)
+    val lidWidth = width - neckInset * 1.4f
+    val lidLeft = left + (width - lidWidth) / 2f
+    val lidHeight = height * 0.13f
+    val lidTop = top - lidHeight * 0.72f
+    val lidRadius = CornerRadius(lidHeight * 0.35f, lidHeight * 0.35f)
+
     drawRoundRect(
         brush = Brush.verticalGradient(
-            listOf(Color(0xFFF0B14E), Color(0xFFC47A28), Color(0xFF8E5420)),
+            colors = listOf(Color(0xFFF2BC60), Color(0xFFC9802B), Color(0xFF94561E)),
             startY = lidTop,
-            endY = lidTop + lidH,
+            endY = lidTop + lidHeight,
         ),
         topLeft = Offset(lidLeft, lidTop),
-        size = lidSize,
+        size = Size(lidWidth, lidHeight),
         cornerRadius = lidRadius,
     )
+
+    // Lid top specular strip
     drawRoundRect(
-        JarInk,
+        color = Color.White.copy(alpha = 0.30f),
+        topLeft = Offset(lidLeft + lidWidth * 0.08f, lidTop + lidHeight * 0.16f),
+        size = Size(lidWidth * 0.84f, lidHeight * 0.20f),
+        cornerRadius = CornerRadius(lidHeight * 0.15f, lidHeight * 0.15f),
+    )
+
+    // Subtle vertical lid ribs
+    val ribCount = 5
+    val ribSpacing = lidWidth / (ribCount + 1)
+    for (r in 1..ribCount) {
+        val x = lidLeft + ribSpacing * r
+        drawLine(
+            color = JarInk.copy(alpha = 0.25f),
+            start = Offset(x, lidTop + lidHeight * 0.25f),
+            end = Offset(x, lidTop + lidHeight * 0.85f),
+            strokeWidth = width * 0.015f,
+            cap = StrokeCap.Round,
+        )
+    }
+
+    // Lid outline
+    drawRoundRect(
+        color = JarInk,
         topLeft = Offset(lidLeft, lidTop),
-        size = lidSize,
+        size = Size(lidWidth, lidHeight),
         cornerRadius = lidRadius,
-        style = Stroke(width = width * 0.032f),
+        style = Stroke(width = width * 0.032f, join = StrokeJoin.Round),
     )
-    val knobW = width * 0.26f
-    val knobH = lidH * 0.62f
-    val knobLeft = left + width / 2f - knobW / 2f
-    val knobTop = lidTop - knobH * 0.62f
-    drawRoundRect(
-        Color(0xFFE2A44C),
-        topLeft = Offset(knobLeft, knobTop),
-        size = Size(knobW, knobH),
-        cornerRadius = CornerRadius(knobH * 0.4f, knobH * 0.4f),
-    )
-    drawRoundRect(
-        JarInk,
-        topLeft = Offset(knobLeft, knobTop),
-        size = Size(knobW, knobH),
-        cornerRadius = CornerRadius(knobH * 0.4f, knobH * 0.4f),
-        style = Stroke(width = width * 0.026f),
-    )
-    val lip = lidTop + lidH * 0.78f
-    honeyDrip(Offset(left + width * 0.30f, lip), width * 0.034f)
-    honeyDrip(Offset(left + width * 0.50f, lip + width * 0.012f), width * 0.042f)
-    honeyDrip(Offset(left + width * 0.70f, lip), width * 0.030f)
 }
 
 private fun DrawScope.honeyDrip(center: Offset, radius: Float) {
+    val topY = center.y - radius * 1.2f
+    val bottomY = center.y + radius
+
     val path = Path().apply {
-        moveTo(center.x, center.y - radius * 1.15f)
-        quadraticTo(center.x + radius * 1.35f, center.y + radius * 0.15f, center.x, center.y + radius)
-        quadraticTo(center.x - radius * 1.35f, center.y + radius * 0.15f, center.x, center.y - radius * 1.15f)
+        moveTo(center.x, topY)
+        // Right side: tapers from top, rounds out smoothly at bottom
+        cubicTo(
+            center.x + radius * 0.35f, center.y - radius * 0.4f,
+            center.x + radius * 1.15f, bottomY,
+            center.x, bottomY
+        )
+        // Left side: mirrors the right
+        cubicTo(
+            center.x - radius * 1.15f, bottomY,
+            center.x - radius * 0.35f, center.y - radius * 0.4f,
+            center.x, topY
+        )
         close()
     }
+
     drawPath(path, Honey)
-    drawPath(path, JarInk, style = Stroke(width = radius * 0.32f, join = StrokeJoin.Round))
+    drawPath(
+        path = path,
+        color = JarInk,
+        style = Stroke(width = radius * 0.32f, join = StrokeJoin.Round)
+    )
 }
 
-private fun DrawScope.drawHoneyStream(
+private fun DrawScope.drawFallingDrop(
     from: Offset,
     to: Offset,
-    drip: Float,
-    pouring: Boolean,
+    t: Float,
+    radius: Float,
 ) {
-    val tip = from + (to - from) * 0.38f
-    drawLine(Color(0xFF8C5A24), from, tip, strokeWidth = 3.5.dp.toPx(), cap = StrokeCap.Round)
-    drawCircle(HoneyDeep, 4.5.dp.toPx(), tip)
-    drawCircle(JarInk, 4.5.dp.toPx(), tip, style = Stroke(width = 1.4.dp.toPx()))
-    val phases = if (pouring) {
-        listOf(drip, (drip + 0.25f) % 1f, (drip + 0.5f) % 1f, (drip + 0.75f) % 1f)
-    } else {
-        listOf(0.08f, 0.32f, 0.56f, 0.80f)
-    }
-    phases.forEach { phase ->
-        val spot = curvePoint(phase, tip, to)
-        val radius = 4.6.dp.toPx() * (1.15f - phase * 0.35f)
-        drawCircle(HoneyLight, radius, spot)
-        drawCircle(HoneyDeep, radius * 0.72f, spot)
-    }
+    if (t <= 0f || t >= 1f) return
+    val fall = t * t
+    val control = Offset((from.x + to.x) / 2f + radius * 1.6f, min(from.y, to.y) - radius * 3.4f)
+    val pos = Offset(
+        (1f - fall) * (1f - fall) * from.x + 2f * (1f - fall) * fall * control.x + fall * fall * to.x,
+        (1f - fall) * (1f - fall) * from.y + 2f * (1f - fall) * fall * control.y + fall * fall * to.y,
+    )
+    val dropRadius = radius * (1.12f - t * 0.2f)
+    if (pos.y + dropRadius >= to.y) return
+    honeyDrip(pos, dropRadius)
 }
 
-private fun DrawScope.drawBee(center: Offset, sizePx: Float, flap: Float) {
-    val unit = sizePx / 100f
+private fun DrawScope.drawBee(
+    center: Offset,
+    sizePx: Float,
+    flap: Float, // 0f..1f
+    tilt: Float,
+) {
+    val unit = sizePx / 72f
+    val ink = Color(0xFF1A1A1A)
+    val stroke = Stroke(width = 2.6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+
+    fun wingPath(dir: Float, length: Float, halfWidth: Float) = Path().apply {
+        moveTo(0f, 0f)
+        cubicTo(
+            dir * length * 0.35f, -halfWidth * 1.15f,
+            dir * length * 1.05f, -halfWidth * 0.85f,
+            dir * length, 0f,
+        )
+        cubicTo(
+            dir * length * 1.05f, halfWidth * 0.85f,
+            dir * length * 0.35f, halfWidth * 1.15f,
+            0f, 0f,
+        )
+        close()
+    }
+
     withTransform({
         translate(left = center.x, top = center.y)
-        rotate(degrees = -18f, pivot = Offset.Zero)
+        rotate(degrees = tilt, pivot = Offset.Zero)
         scale(scaleX = unit, scaleY = unit, pivot = Offset.Zero)
     }) {
-        wing(Offset(-46f, -34f), Size(40f, 26f), 0.58f + flap * 0.42f, -16f)
-        wing(Offset(4f, -40f), Size(44f, 28f), 0.58f + (1f - flap) * 0.42f, 14f)
-        val body = Rect(Offset(-24f, -6f), Size(48f, 58f))
-        val bodyPath = Path().apply { addOval(body) }
-        drawOval(BeeYellow, body.topLeft, body.size)
-        clipPath(bodyPath) {
-            drawOval(Color.White.copy(alpha = 0.35f), Offset(-18f, -2f), Size(16f, 24f))
-            drawRect(BeeStripe, Offset(-24f, 12f), Size(48f, 8f))
-            drawRect(BeeStripe, Offset(-24f, 28f), Size(48f, 8f))
+        // 1. Antennae (behind head)
+        for (dir in listOf(-1f, 1f)) {
+            val antenna = Path().apply {
+                moveTo(dir * 4f, -21f)
+                cubicTo(
+                    dir * 6f, -31f,
+                    dir * 12f, -35f,
+                    dir * 16f, -32f,
+                )
+            }
+            drawPath(antenna, ink, style = Stroke(width = 2.3f, cap = StrokeCap.Round))
+            rotate(degrees = dir * 25f, pivot = Offset(dir * 16.5f, -31.5f)) {
+                drawOval(
+                    color = ink,
+                    topLeft = Offset(dir * 16.5f - 2.6f, -31.5f - 3.6f),
+                    size = Size(5.2f, 7.2f),
+                )
+            }
         }
-        drawOval(JarInk, body.topLeft, body.size, style = Stroke(width = 3.2f))
-        drawCircle(BeeYellow, 18f, Offset(0f, -16f))
-        drawCircle(JarInk, 18f, Offset(0f, -16f), style = Stroke(width = 3.2f))
-        drawCircle(PetalPink.copy(alpha = 0.9f), 4.2f, Offset(-11f, -12f))
-        drawCircle(PetalPink.copy(alpha = 0.9f), 4.2f, Offset(11f, -12f))
-        drawCircle(JarInk, 3.1f, Offset(-6.5f, -18f))
-        drawCircle(JarInk, 3.1f, Offset(6.5f, -18f))
-        drawCircle(Color.White, 1.15f, Offset(-7.4f, -19f))
-        drawCircle(Color.White, 1.15f, Offset(5.6f, -19f))
-        drawArc(
-            color = JarInk,
-            startAngle = 18f,
-            sweepAngle = 144f,
-            useCenter = false,
-            topLeft = Offset(-7f, -16f),
-            size = Size(14f, 11f),
-            style = Stroke(width = 1.8f, cap = StrokeCap.Round),
-        )
-        drawLine(JarInk, Offset(-5f, -32f), Offset(-14f, -46f), strokeWidth = 2.2f, cap = StrokeCap.Round)
-        drawLine(JarInk, Offset(5f, -32f), Offset(15f, -44f), strokeWidth = 2.2f, cap = StrokeCap.Round)
-        drawCircle(JarInk, 2.8f, Offset(-14f, -46f))
-        drawCircle(JarInk, 2.8f, Offset(15f, -44f))
-    }
-}
 
-private fun DrawScope.wing(topLeft: Offset, size: Size, flapScale: Float, tilt: Float) {
-    val pivot = Offset(topLeft.x + size.width * 0.25f, topLeft.y + size.height * 0.8f)
-    rotate(tilt, pivot) {
-        scale(1f, flapScale, pivot) {
-            drawOval(Color(0xFFF7FBFF).copy(alpha = 0.95f), topLeft, size)
-            drawOval(
-                Color(0xFFD5E4F2),
-                topLeft,
-                size,
-                style = Stroke(width = 1.6f),
-            )
+        // 2. Stinger (bottom tip)
+        val stinger = Path().apply {
+            moveTo(-3.5f, 18f)
+            lineTo(0f, 27f)
+            lineTo(3.5f, 18f)
+            close()
+        }
+        drawPath(stinger, ink)
+
+        // 3. Body & curved stripes
+        val bodyRect = Rect(Offset(-15f, -23f), Size(30f, 43f))
+        val bodyPath = Path().apply { addOval(bodyRect) }
+        drawPath(bodyPath, BeeYellow)
+
+        clipPath(bodyPath) {
+            // Solid black head cap
+            drawRect(ink, Offset(-16f, -24f), Size(32f, 12.5f))
+
+            // Slightly curved black stripes for a rounded 3D feel
+            val stripeYs = listOf(-4.5f, 8.5f)
+            for (y in stripeYs) {
+                val stripe = Path().apply {
+                    moveTo(-16f, y)
+                    quadraticTo(0f, y - 3f, 16f, y)
+                    lineTo(16f, y + 6.5f)
+                    quadraticTo(0f, y + 3.5f, -16f, y + 6.5f)
+                    close()
+                }
+                drawPath(stripe, ink)
+            }
+        }
+        drawPath(bodyPath, ink, style = stroke)
+
+        // 4. Double wings (drawn over body edges like the reference)
+        val flapAngle = (flap - 0.5f) * 16f
+        for (dir in listOf(-1f, 1f)) {
+            val pivot = Offset(dir * 5f, -3f)
+            withTransform({
+                translate(left = pivot.x, top = pivot.y)
+                rotate(degrees = dir * flapAngle, pivot = Offset.Zero)
+            }) {
+                // Smaller hind wing (drawn behind forewing)
+                rotate(degrees = dir * 24f, pivot = Offset.Zero) {
+                    val lowerWing = wingPath(dir, length = 22f, halfWidth = 8.5f)
+                    drawPath(lowerWing, Color.White)
+                    drawPath(lowerWing, ink, style = stroke)
+                }
+                // Larger forewing
+                rotate(degrees = dir * -12f, pivot = Offset.Zero) {
+                    val upperWing = wingPath(dir, length = 28f, halfWidth = 11.5f)
+                    drawPath(upperWing, Color.White)
+                    drawPath(upperWing, ink, style = stroke)
+                }
+            }
         }
     }
 }
@@ -693,15 +889,89 @@ private fun DrawScope.flower(
     drawCircle(Color.White.copy(alpha = 0.8f), height * 0.05f, bloom + Offset(-height * 0.04f, -height * 0.04f))
 }
 
-private fun DrawScope.drawHexBadge(center: Offset, radius: Float) {
-    drawCircle(WarmShadow.copy(alpha = 0.16f), radius * 1.15f, center + Offset(0f, 3.dp.toPx()))
-    drawPath(hexagon(center, radius), Color(0xFFFFF6E4))
-    drawPath(hexagon(center, radius * 0.58f), Color(0xFFFFD56A))
-    drawPath(
-        hexagon(center, radius),
-        Color(0xFFE0A83A),
-        style = Stroke(width = radius * 0.12f, join = StrokeJoin.Round),
+private fun DrawScope.drawFocusRing(
+    center: Offset,
+    outerRadius: Float,
+    innerRadius: Float,
+    progress: Float,
+    badgeRadius: Float,
+) {
+    val track = ringPath(center, outerRadius, innerRadius)
+    val sky = sceneSkyBrush(center, innerRadius)
+    drawPath(track, Color.White.copy(alpha = 0.50f))
+    val sweep = progress.coerceIn(0f, 1f) * 360f
+    val mid = (outerRadius + innerRadius) / 2f
+    val capRadius = (outerRadius - innerRadius) / 2f
+    if (sweep >= 359.5f) {
+        drawPath(track, sky)
+    } else if (sweep > 0f) {
+        drawPath(
+            annularSector(center, outerRadius, innerRadius, -90f, sweep),
+            sky,
+        )
+        val start = pointOnRing(center, mid, -90.0)
+        val end = pointOnRing(center, mid, -90.0 + sweep)
+        drawCircle(sceneSkyAt(center, innerRadius, start.y), capRadius, start)
+        drawCircle(sceneSkyAt(center, innerRadius, end.y), capRadius, end)
+    }
+    drawHexBadge(pointOnRing(center, mid, -90.0 + sweep), badgeRadius)
+}
+
+private fun sceneSkyBrush(center: Offset, radius: Float): Brush =
+    Brush.verticalGradient(
+        listOf(SceneCream, SceneCreamWarm),
+        startY = center.y - radius,
+        endY = center.y + radius,
     )
+
+private fun sceneSkyAt(center: Offset, radius: Float, y: Float): Color {
+    val t = ((y - (center.y - radius)) / (radius * 2f)).coerceIn(0f, 1f)
+    return lerp(SceneCream, SceneCreamWarm, t)
+}
+
+private fun pointOnRing(center: Offset, radius: Float, angleDeg: Double): Offset {
+    val angle = Math.toRadians(angleDeg)
+    return Offset(
+        center.x + cos(angle).toFloat() * radius,
+        center.y + sin(angle).toFloat() * radius,
+    )
+}
+
+private fun ringPath(center: Offset, outerRadius: Float, innerRadius: Float): Path =
+    Path().apply {
+        fillType = PathFillType.EvenOdd
+        addOval(Rect(center, outerRadius))
+        addOval(Rect(center, innerRadius))
+    }
+
+private fun annularSector(
+    center: Offset,
+    outerRadius: Float,
+    innerRadius: Float,
+    startAngle: Float,
+    sweepAngle: Float,
+): Path {
+    val startRad = Math.toRadians(startAngle.toDouble())
+    val endAngle = startAngle + sweepAngle
+    val endRad = Math.toRadians(endAngle.toDouble())
+    return Path().apply {
+        moveTo(
+            center.x + cos(startRad).toFloat() * outerRadius,
+            center.y + sin(startRad).toFloat() * outerRadius,
+        )
+        arcTo(Rect(center, outerRadius), startAngle, sweepAngle, forceMoveTo = false)
+        lineTo(
+            center.x + cos(endRad).toFloat() * innerRadius,
+            center.y + sin(endRad).toFloat() * innerRadius,
+        )
+        arcTo(Rect(center, innerRadius), endAngle, -sweepAngle, forceMoveTo = false)
+        close()
+    }
+}
+
+private fun DrawScope.drawHexBadge(center: Offset, radius: Float) {
+    drawCircle(Color.White, radius, center)
+    drawPath(hexagon(center, radius * 0.62f), Honey)
 }
 
 private fun DrawScope.drawHoneycomb(
@@ -730,18 +1000,6 @@ private fun DrawScope.drawHoneycomb(
     }
 }
 
-private fun curvePoint(t: Float, start: Offset, end: Offset): Offset {
-    val control = Offset(
-        (start.x + end.x) / 2f - (end.y - start.y) * 0.18f,
-        (start.y + end.y) / 2f,
-    )
-    val u = 1f - t
-    return Offset(
-        u * u * start.x + 2f * u * t * control.x + t * t * end.x,
-        u * u * start.y + 2f * u * t * control.y + t * t * end.y,
-    )
-}
-
 private fun hexagon(center: Offset, radius: Float): Path {
     val path = Path()
     for (i in 0 until 6) {
@@ -756,8 +1014,7 @@ private fun hexagon(center: Offset, radius: Float): Path {
 
 @Composable
 private fun AreaChip(
-    area: LifeArea?,
-    areas: List<LifeArea>,
+    area: LifeArea,
     colors: FocusColors,
     onSelect: (LifeArea) -> Unit,
 ) {
@@ -767,35 +1024,41 @@ private fun AreaChip(
         animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
         label = "chevron",
     )
-    val dot = area?.let { areaVisual(it).color.pastel() } ?: Color(0xFFD7E4F8)
-    Box {
+    val menuShape = RoundedCornerShape(22.dp)
+    val menuMinWidth = 228.dp
+    val density = LocalDensity.current
+    var chipWidthPx by remember { mutableIntStateOf(0) }
+    var menuWidthPx by remember { mutableIntStateOf(0) }
+    val menuOffsetX = with(density) {
+        val menuWidth = if (menuWidthPx == 0) menuMinWidth.roundToPx() else menuWidthPx
+        ((chipWidthPx - menuWidth) / 2f).toDp()
+    }
+    Box(Modifier.onSizeChanged { chipWidthPx = it.width }) {
         Row(
             Modifier
-                .shadow(
-                    elevation = 8.dp,
+                .dropShadow(
                     shape = CircleShape,
-                    clip = false,
-                    ambientColor = WarmShadow.copy(alpha = 0.18f),
-                    spotColor = WarmShadow.copy(alpha = 0.22f),
+                    shadow = DropShadow(
+                        radius = 8.dp,
+                        color = WarmShadow,
+                        spread = 0.dp,
+                        offset = DpOffset(0.dp, 2.dp),
+                        alpha = 0.22f,
+                    ),
                 )
                 .clip(CircleShape)
                 .background(colors.chip)
                 .clickable(
-                    enabled = areas.isNotEmpty(),
                     role = Role.Button,
                     onClick = { expanded = true },
                 )
+                .semantics { contentDescription = "Focus area, ${area.label}" }
                 .padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier
-                    .size(22.dp)
-                    .clip(CircleShape)
-                    .background(dot),
-            )
+            AreaSwatch(area)
             Text(
-                text = area?.label ?: "Focus",
+                text = area.label,
                 modifier = Modifier.padding(start = 8.dp, end = 4.dp),
                 color = colors.chipInk,
                 fontFamily = RubikFontFamily,
@@ -811,23 +1074,77 @@ private fun AreaChip(
                 colorFilter = ColorFilter.tint(colors.chipInk),
             )
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            areas.forEach { choice ->
-                DropdownMenuItem(
-                    text = { Text(choice.label) },
-                    onClick = {
-                        onSelect(choice)
-                        expanded = false
-                    },
-                )
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier
+                .widthIn(min = menuMinWidth)
+                .onSizeChanged { menuWidthPx = it.width },
+            offset = DpOffset(menuOffsetX, 10.dp),
+            shape = menuShape,
+            containerColor = colors.chip,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+        ) {
+            Spacer(Modifier.height(6.dp))
+            LifeArea.entries.forEach { choice ->
+                val chosen = choice == area
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(
+                            if (chosen) areaVisual(choice).color.copy(alpha = 0.18f)
+                            else Color.Transparent,
+                        )
+                        .clickable(
+                            role = Role.Button,
+                            onClick = {
+                                onSelect(choice)
+                                expanded = false
+                            },
+                        )
+                        .padding(horizontal = 10.dp, vertical = 10.dp)
+                        .semantics {
+                            contentDescription = if (chosen) {
+                                "${choice.label}, selected"
+                            } else {
+                                choice.label
+                            }
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AreaSwatch(choice)
+                    Text(
+                        text = choice.label,
+                        modifier = Modifier.padding(start = 10.dp),
+                        color = colors.chipInk,
+                        fontFamily = RubikFontFamily,
+                        fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium,
+                        fontSize = 15.sp,
+                    )
+                }
             }
+            Spacer(Modifier.height(6.dp))
         }
     }
 }
 
 @Composable
+private fun AreaSwatch(area: LifeArea) {
+    Box(
+        Modifier
+            .size(22.dp)
+            .clip(CircleShape)
+            .background(areaVisual(area).color.pastel()),
+    )
+}
+
+@Composable
 private fun CollectButton(
     running: Boolean,
+    elapsed: Int,
     colors: FocusColors,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -835,10 +1152,16 @@ private fun CollectButton(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && !running) 0.96f else 1f,
+        targetValue = if (pressed) 0.96f else 1f,
         animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium),
         label = "press",
     )
+    val paused = !running && elapsed > 0
+    val label = when {
+        running -> "Pause"
+        paused -> "Resume"
+        else -> "Start Collecting"
+    }
     val shape = RoundedCornerShape(50)
     Box(
         modifier
@@ -847,31 +1170,39 @@ private fun CollectButton(
                 scaleX = scale
                 scaleY = scale
             }
-            .shadow(
-                elevation = if (pressed) 2.dp else 10.dp,
+            .dropShadow(
                 shape = shape,
-                clip = false,
-                ambientColor = WarmShadow.copy(alpha = 0.26f),
-                spotColor = WarmShadow.copy(alpha = 0.32f),
+                shadow = DropShadow(
+                    radius = if (pressed) 4.dp else 8.dp,
+                    color = WarmShadow,
+                    spread = 0.dp,
+                    offset = DpOffset(0.dp, if (pressed) 1.dp else 3.dp),
+                    alpha = if (pressed) 0.14f else 0.24f,
+                ),
             )
             .clip(shape)
             .background(colors.button)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
-                enabled = !running,
                 role = Role.Button,
                 onClick = onClick,
-            ),
+            )
+            .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (!running) {
-                PlayMark(colors.buttonInk, Modifier.size(16.dp))
-                Spacer(Modifier.size(10.dp))
-            }
+            Image(
+                painter = painterResource(
+                    if (running) R.drawable.ic_pause else R.drawable.ic_play,
+                ),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                colorFilter = ColorFilter.tint(colors.buttonInk),
+            )
+            Spacer(Modifier.size(10.dp))
             Text(
-                text = if (running) "Collecting…" else "Start Collecting",
+                text = label,
                 color = colors.buttonInk,
                 fontFamily = RubikFontFamily,
                 fontWeight = FontWeight.Bold,
@@ -882,20 +1213,11 @@ private fun CollectButton(
 }
 
 @Composable
-private fun PlayMark(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val path = Path().apply {
-            moveTo(size.width * 0.18f, size.height * 0.06f)
-            lineTo(size.width * 0.90f, size.height * 0.50f)
-            lineTo(size.width * 0.18f, size.height * 0.94f)
-            close()
-        }
-        drawPath(path, color)
-    }
-}
-
-@Composable
-private fun HoneyPace(colors: FocusColors, modifier: Modifier = Modifier) {
+private fun HoneyPace(
+    colors: FocusColors,
+    shadow: Shadow,
+    modifier: Modifier = Modifier,
+) {
     Row(
         modifier,
         verticalAlignment = Alignment.CenterVertically,
@@ -903,7 +1225,7 @@ private fun HoneyPace(colors: FocusColors, modifier: Modifier = Modifier) {
         Image(
             painter = painterResource(R.drawable.honey),
             contentDescription = null,
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier.size(20.dp),
         )
         Text(
             text = "+${HoneyRules.FOCUS_HONEY} honey every ${HoneyRules.FOCUS_BLOCK_MINUTES} minutes focused",
@@ -912,41 +1234,51 @@ private fun HoneyPace(colors: FocusColors, modifier: Modifier = Modifier) {
             fontFamily = RubikFontFamily,
             fontWeight = FontWeight.Medium,
             fontSize = 13.sp,
+            style = TextStyle(shadow = shadow),
         )
     }
 }
 
 @Composable
-private fun BackChevron(onBack: () -> Unit, modifier: Modifier = Modifier) {
+private fun BackChevron(
+    onBack: () -> Unit,
+    shadow: Shadow,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val iconSize = 28.dp
     Box(
         modifier
             .size(40.dp)
-            .clip(CircleShape)
             .clickable(
                 role = Role.Button,
                 onClick = onBack,
                 interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(color = Color.White.copy(alpha = 0.35f), bounded = true),
+                indication = ripple(color = Color.White.copy(alpha = 0.35f), bounded = false),
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(18.dp)) {
-            val stroke = 2.4.dp.toPx()
-            drawLine(
-                Color.White,
-                Offset(size.width * 0.72f, size.height * 0.16f),
-                Offset(size.width * 0.32f, size.height * 0.50f),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-            drawLine(
-                Color.White,
-                Offset(size.width * 0.32f, size.height * 0.50f),
-                Offset(size.width * 0.72f, size.height * 0.84f),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-        }
+        Image(
+            painter = painterResource(R.drawable.ic_chevron_down),
+            contentDescription = null,
+            modifier = Modifier
+                .offset(y = with(density) { shadow.offset.y.toDp() })
+                .size(iconSize)
+                .graphicsLayer { rotationZ = 90f }
+                .blur(
+                    radius = with(density) { shadow.blurRadius.toDp() },
+                    edgeTreatment = BlurredEdgeTreatment.Unbounded,
+                ),
+            colorFilter = ColorFilter.tint(shadow.color),
+        )
+        Image(
+            painter = painterResource(R.drawable.ic_chevron_down),
+            contentDescription = "Back",
+            modifier = Modifier
+                .size(iconSize)
+                .graphicsLayer { rotationZ = 90f },
+            colorFilter = ColorFilter.tint(Color.White),
+        )
     }
 }
 

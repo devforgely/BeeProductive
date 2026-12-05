@@ -2,7 +2,9 @@ package com.devforgely.beeproductive.core.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -11,6 +13,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -20,9 +26,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.devforgely.beeproductive.R
+import com.devforgely.beeproductive.core.theme.BeeProductiveTheme
 import com.devforgely.beeproductive.core.theme.RubikFontFamily
 
 private val NameInk = Color(0xFF252525)
@@ -83,6 +91,52 @@ fun NameField(
                     colorFilter = ColorFilter.tint(NameMuted),
                 )
             }
+        }
+    }
+}
+
+@Preview(name = "Empty", showBackground = true)
+@Composable
+private fun NameFieldEmptyPreview() {
+    BeeProductiveTheme {
+        Column(Modifier.padding(24.dp)) {
+            NameField(
+                value = "",
+                placeholder = "Bee name",
+                onValueChange = {},
+                onClear = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Filled", showBackground = true)
+@Composable
+private fun NameFieldFilledPreview() {
+    BeeProductiveTheme {
+        Column(Modifier.padding(24.dp)) {
+            NameField(
+                value = "Honey",
+                placeholder = "Bee name",
+                onValueChange = {},
+                onClear = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Interactive", showBackground = true)
+@Composable
+private fun NameFieldInteractivePreview() {
+    var name by remember { mutableStateOf("Honey") }
+    BeeProductiveTheme {
+        Column(Modifier.padding(24.dp)) {
+            NameField(
+                value = name,
+                placeholder = "Bee name",
+                onValueChange = { name = it },
+                onClear = { name = "" },
+            )
         }
     }
 }

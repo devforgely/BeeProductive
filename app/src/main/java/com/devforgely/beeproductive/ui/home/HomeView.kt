@@ -73,7 +73,6 @@ import com.devforgely.beeproductive.core.theme.CombLine
 import com.devforgely.beeproductive.core.theme.HiveFloorDeep
 import com.devforgely.beeproductive.core.theme.HiveFloorLight
 import com.devforgely.beeproductive.core.theme.HiveInk
-import com.devforgely.beeproductive.core.theme.isDuskTheme
 import com.devforgely.beeproductive.core.theme.Ink
 import com.devforgely.beeproductive.core.theme.InkSoft
 import com.devforgely.beeproductive.core.theme.RubikFontFamily
@@ -126,7 +125,16 @@ fun HomeView(
             userScrollEnabled = draggingId == null,
         ) {
             item(key = "home-scene") {
-                HiveHomeScene(Modifier.bleed(20.dp))
+                val bee = snapshot.bee
+                HiveHomeScene(
+                    modifier = Modifier.bleed(20.dp),
+                    wallpaperAsset = bee?.wallpaperId,
+                    flooringAsset = bee?.flooringId,
+                    windowAsset = bee?.windowId,
+                    doorAsset = bee?.doorId,
+                    bedAsset = bee?.bedId,
+                    lightAsset = bee?.lightId,
+                )
             }
             item(key = "scene-space") { Spacer(Modifier.height(8.dp)) }
             item(key = "energy") {
@@ -252,7 +260,7 @@ private fun GoalsHeader(
         1 -> "1 goal left for today!"
         else -> "$remaining goals left for today!"
     }
-    val onFloor = if (isDuskTheme()) Color.White else HiveInk
+    val onFloor = HiveInk
     val chevronTurn by animateFloatAsState(
         targetValue = if (expanded) 0f else -90f,
         animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),

@@ -83,10 +83,8 @@ import com.devforgely.beeproductive.core.theme.CombLine
 import com.devforgely.beeproductive.core.theme.HoneyGold
 import com.devforgely.beeproductive.core.theme.Ink
 import com.devforgely.beeproductive.core.theme.InkSoft
-import com.devforgely.beeproductive.core.theme.Sage
 import com.devforgely.beeproductive.core.theme.SupporterPurple
 import com.devforgely.beeproductive.core.theme.WaxShadow
-import com.devforgely.beeproductive.core.theme.isDuskTheme
 import com.devforgely.beeproductive.domain.model.HiveProgress
 import com.devforgely.beeproductive.domain.model.HiveSnapshot
 import com.devforgely.beeproductive.domain.model.HoneyRules
@@ -147,10 +145,9 @@ fun HiveView(viewModel: HiveViewModel = hiltViewModel()) {
     val monday = snapshot.today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val week = (0..6).map { monday.plusDays(it.toLong()) }
     val weekHoney = week.map { snapshot.honeyOn(it) }
-    val night = isDuskTheme()
     val ink = MaterialTheme.colorScheme.onBackground
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
-    val gain = if (night) Sage else Color(0xFF2C9A55)
+    val gain = Color(0xFF2C9A55)
 
     PaperPage {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -172,9 +169,9 @@ fun HiveView(viewModel: HiveViewModel = hiltViewModel()) {
             }
             HoneyBalanceChip(snapshot.balance)
         }
-        HiveSpanTabs(selected = span, night = night, onSelect = { span = it })
+        HiveSpanTabs(selected = span, onSelect = { span = it })
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            HiveScene(story = story, span = span, night = night)
+            HiveScene(story = story, span = span)
             HiveStats(
                 filled = filled,
                 weekCells = weekHoney.sum() / HoneyRules.CELL_CAPACITY,
@@ -194,7 +191,6 @@ fun HiveView(viewModel: HiveViewModel = hiltViewModel()) {
 @Composable
 private fun HiveSpanTabs(
     selected: HiveSpan,
-    night: Boolean,
     onSelect: (HiveSpan) -> Unit,
 ) {
     val options = HiveSpan.entries
@@ -205,7 +201,7 @@ private fun HiveSpanTabs(
             .fillMaxWidth()
             .height(48.dp)
             .clip(shape)
-            .background(if (night) MaterialTheme.colorScheme.surfaceVariant else Color.White.copy(alpha = 0.55f))
+            .background(Color.White.copy(alpha = 0.55f))
             .padding(4.dp),
     ) {
         val index by animateFloatAsState(
@@ -220,13 +216,13 @@ private fun HiveSpanTabs(
                 .width(tabWidth)
                 .fillMaxHeight()
                 .shadow(
-                    elevation = if (night) 0.dp else 6.dp,
+                    elevation = 6.dp,
                     shape = pill,
                     ambientColor = WaxShadow.copy(alpha = 0.12f),
                     spotColor = WaxShadow.copy(alpha = 0.18f),
                 )
                 .clip(pill)
-                .background(if (night) MaterialTheme.colorScheme.surface else Color.White),
+                .background(Color.White),
         )
         Row(Modifier.fillMaxSize()) {
             options.forEach { span ->
@@ -266,7 +262,7 @@ private fun HiveSpanTabs(
 }
 
 @Composable
-private fun HiveScene(story: HiveStory, span: HiveSpan, night: Boolean) {
+private fun HiveScene(story: HiveStory, span: HiveSpan) {
     val appear = remember { Animatable(0f) }
     val tint = remember { Animatable(1f) }
     val beeIn = remember { Animatable(0f) }
@@ -327,7 +323,6 @@ private fun HiveScene(story: HiveStory, span: HiveSpan, night: Boolean) {
                 appear = appeared,
                 gloss = gloss,
                 tint = tinted,
-                night = night,
             )
         }
         HiveBee(
@@ -633,7 +628,6 @@ private fun DrawScope.drawHive(
     appear: Float,
     gloss: Float,
     tint: Float,
-    night: Boolean,
 ) {
     val radius = minOf(size.width * 0.064f, size.height * 0.072f)
     val origin = Offset(size.width / 2f, size.height * 0.52f)
@@ -664,9 +658,9 @@ private fun DrawScope.drawHive(
         dx * dx * 0.3f + dy * dy
     }.take(story.outlines.size)
     val hidden = used + outlineSpots.map { it.first }.toSet() + listOfNotNull(partialSpot?.first)
-    val ghostFill = if (night) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.42f)
-    val ghostStroke = if (night) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.9f)
-    val shadow = if (night) Color.Black.copy(alpha = 0.35f) else Amber.copy(alpha = 0.22f)
+    val ghostFill = Color.White.copy(alpha = 0.42f)
+    val ghostStroke = Color.White.copy(alpha = 0.9f)
+    val shadow = Amber.copy(alpha = 0.22f)
 
     placed.forEach { (hex, center) ->
         if (hex in hidden) return@forEach

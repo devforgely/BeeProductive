@@ -14,7 +14,6 @@ import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
 object UserPreferencesKeys {
-    val DUSK_MODE = booleanPreferencesKey("dusk_mode")
     val ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
     val MORNING_NOTES = booleanPreferencesKey("morning_notes")
     val EVENING_NOTES = booleanPreferencesKey("evening_notes")

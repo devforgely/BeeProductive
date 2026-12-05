@@ -39,13 +39,19 @@ private const val CeilingLight = "furniture/light/ceiling_light.svg"
 @Composable
 fun HiveHomeScene(
     modifier: Modifier = Modifier,
-    wallpaperAsset: String = CreamWallpaper,
-    flooringAsset: String = HoneyFlooring,
-    windowAsset: String = HiveWindow,
-    doorAsset: String = HiveDoor,
-    bedAsset: String = FlowerBed,
-    lightAsset: String = CeilingLight,
+    wallpaperAsset: String? = null,
+    flooringAsset: String? = null,
+    windowAsset: String? = null,
+    doorAsset: String? = null,
+    bedAsset: String? = null,
+    lightAsset: String? = null,
 ) {
+    val wallpaper = wallpaperAsset ?: CreamWallpaper
+    val flooring = flooringAsset ?: HoneyFlooring
+    val window = windowAsset ?: HiveWindow
+    val door = doorAsset ?: HiveDoor
+    val bed = bedAsset ?: FlowerBed
+    val light = lightAsset ?: CeilingLight
     val imageLoader = rememberSvgImageLoader()
     val idle by rememberBeeTraitsComposition("bee_idle")
     val idleProgress by animateLottieCompositionAsState(
@@ -59,13 +65,13 @@ fun HiveHomeScene(
             .height(300.dp),
     ) {
         SceneSvg(
-            assetPath = wallpaperAsset,
+            assetPath = wallpaper,
             imageLoader = imageLoader,
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
         )
         SceneSvg(
-            assetPath = windowAsset,
+            assetPath = window,
             imageLoader = imageLoader,
             contentDescription = "Window",
             modifier = Modifier
@@ -74,9 +80,9 @@ fun HiveHomeScene(
                 .size(width = 90.dp, height = 102.dp),
         )
         SceneSvg(
-            assetPath = lightAsset,
+            assetPath = light,
             imageLoader = imageLoader,
-            contentDescription = "Ceiling light",
+            contentDescription = "Light",
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .offset(y = (-2).dp)
@@ -84,7 +90,7 @@ fun HiveHomeScene(
                 .size(width = 76.dp, height = 73.dp),
         )
         SceneSvg(
-            assetPath = flooringAsset,
+            assetPath = flooring,
             imageLoader = imageLoader,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -93,7 +99,7 @@ fun HiveHomeScene(
             contentScale = ContentScale.FillBounds,
         )
         SceneSvg(
-            assetPath = doorAsset,
+            assetPath = door,
             imageLoader = imageLoader,
             contentDescription = "Door",
             modifier = Modifier
@@ -102,9 +108,9 @@ fun HiveHomeScene(
                 .size(width = 88.dp, height = 123.dp),
         )
         SceneSvg(
-            assetPath = bedAsset,
+            assetPath = bed,
             imageLoader = imageLoader,
-            contentDescription = "Flower bed",
+            contentDescription = "Bed",
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .padding(start = 8.dp, bottom = 6.dp)

@@ -55,7 +55,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import coil3.ImageLoader
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.svg.SvgDecoder
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -75,7 +80,6 @@ import com.devforgely.beeproductive.core.theme.HiveInk
 import com.devforgely.beeproductive.core.theme.Ink
 import com.devforgely.beeproductive.core.theme.InkSoft
 import com.devforgely.beeproductive.core.theme.WaxShadow
-import com.devforgely.beeproductive.core.theme.isDuskTheme
 import com.devforgely.beeproductive.domain.model.BeePersonality
 import com.devforgely.beeproductive.domain.model.Cosmetic
 import com.devforgely.beeproductive.domain.model.CosmeticCatalog
@@ -106,13 +110,7 @@ fun BeeView(viewModel: HiveViewModel = hiltViewModel()) {
     val humanName = prefs.userName.trim()
     val human = humanName.ifBlank { "You" }
     val owned = CosmeticCatalog.all.filter { it.id in snapshot.ownedIds }
-    val worn = setOfNotNull(
-        bee?.outfitId,
-        bee?.themeId,
-        bee?.decorationId,
-        bee?.wallpaperId,
-        bee?.flooringId,
-    )
+    val worn = bee?.equippedIds().orEmpty()
     var mendNote by remember { mutableStateOf<String?>(null) }
     var page by remember { mutableStateOf(PassportPage.About) }
     Column(
@@ -491,11 +489,16 @@ private fun StreakCard(
 
 @Composable
 private fun CollectionBlock(beeName: String, owned: List<Cosmetic>, worn: Set<String>) {
-    val night = isDuskTheme()
-    val titleInk = if (night) MaterialTheme.colorScheme.onBackground else HiveInk
-    val hintInk = if (night) MaterialTheme.colorScheme.onSurfaceVariant else InkSoft
-    var openKind by remember { mutableStateOf<CosmeticKind?>(null) }
+    val titleInk = HiveInk
+    val hintInk = InkSoft
+    var openShelf by remember { mutableStateOf<String?>(null) }
     val shelves = remember(owned) { collectionShelves(owned) }
+    val context = LocalContext.current
+    val imageLoader = remember(context) {
+        ImageLoader.Builder(context.applicationContext)
+            .components { add(SvgDecoder.Factory()) }
+            .build()
+    }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
             text = "$beeName's collection",
@@ -516,11 +519,12 @@ private fun CollectionBlock(beeName: String, owned: List<Cosmetic>, worn: Set<St
                 CollectionShelf(
                     shelf = shelf,
                     worn = worn,
+                    imageLoader = imageLoader,
                     titleInk = titleInk,
                     hintInk = hintInk,
-                    open = openKind == shelf.kind,
+                    open = openShelf == shelf.id,
                     onInfo = {
-                        openKind = if (openKind == shelf.kind) null else shelf.kind
+                        openShelf = if (openShelf == shelf.id) null else shelf.id
                     },
                 )
             }
@@ -532,6 +536,7 @@ private fun CollectionBlock(beeName: String, owned: List<Cosmetic>, worn: Set<St
 private fun CollectionShelf(
     shelf: Shelf,
     worn: Set<String>,
+    imageLoader: ImageLoader,
     titleInk: Color,
     hintInk: Color,
     open: Boolean,
@@ -578,14 +583,18 @@ private fun CollectionShelf(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(shelf.items, key = { it.id }) { item ->
-                CollectionCard(item = item, wearing = item.id in worn)
+                CollectionCard(
+                    item = item,
+                    wearing = item.id in worn,
+                    imageLoader = imageLoader,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun CollectionCard(item: Cosmetic, wearing: Boolean) {
+private fun CollectionCard(item: Cosmetic, wearing: Boolean, imageLoader: ImageLoader) {
     Column(
         Modifier
             .width(124.dp)
@@ -609,12 +618,22 @@ private fun CollectionCard(item: Cosmetic, wearing: Boolean) {
             },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Image(
-            painter = painterResource(cosmeticIcon(item.id)),
-            contentDescription = null,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentScale = ContentScale.Fit,
-        )
+        val artwork = Modifier.weight(1f).fillMaxWidth()
+        val assetPath = item.assetPath
+        if (assetPath.isNullOrBlank()) {
+            Spacer(artwork)
+        } else {
+            val context = LocalContext.current
+            AsyncImage(
+                model = ImageRequest.Builder(context)
+                    .data("file:///android_asset/$assetPath")
+                    .build(),
+                contentDescription = null,
+                imageLoader = imageLoader,
+                modifier = artwork,
+                contentScale = ContentScale.Fit,
+            )
+        }
         Text(
             text = item.name,
             color = HiveInk,
@@ -629,36 +648,50 @@ private fun CollectionCard(item: Cosmetic, wearing: Boolean) {
 }
 
 private data class Shelf(
-    val kind: CosmeticKind,
+    val id: String,
     val title: String,
     val hint: String,
     val items: List<Cosmetic>,
 )
 
+private data class ShelfSpec(
+    val id: String,
+    val title: String,
+    val hint: String,
+    val kind: CosmeticKind,
+)
+
 private fun collectionShelves(owned: List<Cosmetic>): List<Shelf> {
     val order = listOf(
-        Triple(CosmeticKind.OUTFIT, "Wardrobe", "Clothes and crowns this bee can wear."),
-        Triple(CosmeticKind.THEME, "Themes", "Skies and meadows for the hive."),
-        Triple(CosmeticKind.DECORATION, "Keepsakes", "Little things kept in the nest."),
-        Triple(CosmeticKind.WALLPAPER, "Wallpaper", "Paper for the hive walls."),
-        Triple(CosmeticKind.FLOORING, "Flooring", "Boards and tiles underfoot."),
+        ShelfSpec(
+            "furniture",
+            "Furniture",
+            "Beds, doors, windows, and lights for the hive.",
+            CosmeticKind.FURNITURE,
+        ),
+        ShelfSpec(
+            "wallpaper",
+            "Wallpaper",
+            "Paper for the hive walls.",
+            CosmeticKind.WALLPAPER,
+        ),
+        ShelfSpec(
+            "flooring",
+            "Flooring",
+            "Boards and tiles underfoot.",
+            CosmeticKind.FLOORING,
+        ),
+        ShelfSpec(
+            "travel",
+            "Travel",
+            "New places are still on the wing.",
+            CosmeticKind.TRAVEL,
+        ),
     )
-    return order.mapNotNull { (kind, title, hint) ->
-        val items = owned.filter { it.kind == kind }
-        if (items.isEmpty()) null else Shelf(kind, title, hint, items)
+    return order.mapNotNull { spec ->
+        val items = owned.filter { it.kind == spec.kind }
+        if (items.isEmpty()) null else Shelf(spec.id, spec.title, spec.hint, items)
     }
-}
-
-private fun cosmeticIcon(id: String): Int = when (id) {
-    "outfit_flower" -> R.drawable.ic_outfit_flower
-    "outfit_scarf" -> R.drawable.ic_outfit_scarf
-    "outfit_bow" -> R.drawable.ic_outfit_bow
-    "theme_blossom" -> R.drawable.ic_theme_blossom
-    "theme_dusk" -> R.drawable.ic_theme_dusk
-    "theme_rain" -> R.drawable.ic_theme_rain
-    "decor_lantern" -> R.drawable.ic_decor_lantern
-    "decor_mushroom" -> R.drawable.ic_decor_mushroom
-    else -> R.drawable.honey
 }
 
 private fun passportSubtitle(pronoun: String, days: Int): String {

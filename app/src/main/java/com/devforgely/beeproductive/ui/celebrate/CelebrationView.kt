@@ -4,13 +4,9 @@ import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,7 +17,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,6 +51,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.tooling.preview.Devices
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,14 +61,21 @@ import com.devforgely.beeproductive.R
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.animateLottieCompositionAsState
+import com.devforgely.beeproductive.core.theme.BeeProductiveTheme
 import com.devforgely.beeproductive.core.theme.RubikFontFamily
+import com.devforgely.beeproductive.domain.model.BeePersonality
+import com.devforgely.beeproductive.domain.model.BeeProfile
+import com.devforgely.beeproductive.domain.model.CycleStage
+import com.devforgely.beeproductive.domain.model.CycleView
+import com.devforgely.beeproductive.domain.model.HabitItem
 import com.devforgely.beeproductive.domain.model.HiveProgress
 import com.devforgely.beeproductive.domain.model.HiveSnapshot
+import com.devforgely.beeproductive.domain.model.HoneyLedgerItem
+import com.devforgely.beeproductive.domain.model.LifeArea
 import com.devforgely.beeproductive.ui.HiveViewModel
 import com.devforgely.beeproductive.ui.onboarding.BeeCelebrateAnimationId
 import com.devforgely.beeproductive.ui.onboarding.rememberBeeTraitsComposition
-import kotlin.math.PI
-import kotlin.math.sin
+import java.time.LocalDate
 
 private val SkyPink = Color(0xFFFFD0E4)
 private val MidPink = Color(0xFFFFD6E6)
@@ -93,6 +97,21 @@ fun CelebrationView(
     viewModel: HiveViewModel = hiltViewModel(),
 ) {
     val snapshot by viewModel.snapshot.collectAsState()
+    CelebrationView(
+        honey = honey,
+        cells = cells,
+        onDone = onDone,
+        snapshot = snapshot,
+    )
+}
+
+@Composable
+private fun CelebrationView(
+    honey: Int,
+    cells: Int,
+    onDone: () -> Unit,
+    snapshot: HiveSnapshot,
+) {
     val beeName = snapshot.bee?.name ?: "Your bee"
     val goalCount = completedGoalCount(snapshot)
     val filled = snapshot.cells.count { it.fill >= 1f }
@@ -105,14 +124,6 @@ fun CelebrationView(
             clock.animateTo(1f, tween(durationMillis = 520, easing = LinearEasing))
         }
     }
-    val ambient = rememberInfiniteTransition(label = "celebrate-ambient")
-    val phase by ambient.animateFloat(
-        initialValue = 0f,
-        targetValue = (PI * 2).toFloat(),
-        animationSpec = infiniteRepeatable(tween(durationMillis = 4200, easing = LinearEasing)),
-        label = "confetti-phase",
-    )
-    val drift = if (reduceMotion) 0f else phase
     val lift = with(LocalDensity.current) { 16.dp.toPx() }
 
     Box(
@@ -171,7 +182,7 @@ fun CelebrationView(
             Spacer(Modifier.height(6.dp))
             Reveal(clock.value, start = 0.16f, span = 0.36f, lift = lift * 0.6f) {
                 Text(
-                    text = "$beeName is so proud of you, honey.",
+                    text = "$beeName is so proud of you.",
                     color = SubtitleBrown,
                     fontFamily = RubikFontFamily,
                     fontWeight = FontWeight.Medium,
@@ -187,7 +198,6 @@ fun CelebrationView(
                 contentAlignment = Alignment.Center,
             ) {
                 val beeShown = reveal(clock.value, start = 0.02f, span = 0.5f, easing = ::easeOutCubic)
-                CelebrateGlow(drift, Modifier.graphicsLayer { alpha = beeShown })
                 CelebrateBee(
                     Modifier.graphicsLayer {
                         alpha = beeShown.coerceIn(0f, 1f)
@@ -263,7 +273,7 @@ private fun RewardCard(honey: Int, cells: Int) {
     ) {
         Reward(
             value = "+$honey",
-            label = "Honey",
+            label = "Honey cells",
             icon = R.drawable.ic_reward_honey,
         )
         Reward(
@@ -326,11 +336,11 @@ private fun DoneButton(onClick: () -> Unit) {
             .dropShadow(
                 shape = shape,
                 shadow = Shadow(
-                    radius = if (pressed) 8.dp else 16.dp,
+                    radius = if (pressed) 6.dp else 12.dp,
                     color = ButtonPink,
                     spread = 0.dp,
-                    offset = DpOffset(0.dp, if (pressed) 2.dp else 8.dp),
-                    alpha = if (pressed) 0.28f else 0.55f,
+                    offset = DpOffset(0.dp, if (pressed) 2.dp else 6.dp),
+                    alpha = if (pressed) 0.20f else 0.38f,
                 ),
             )
             .clip(shape)
@@ -349,30 +359,6 @@ private fun DoneButton(onClick: () -> Unit) {
             fontFamily = RubikFontFamily,
             fontWeight = FontWeight.ExtraBold,
             fontSize = 17.sp,
-        )
-    }
-}
-
-@Composable
-private fun CelebrateGlow(phase: Float, modifier: Modifier = Modifier) {
-    val breathe = 1f + sin(phase) * 0.035f
-    Canvas(
-        modifier
-            .fillMaxWidth(0.68f)
-            .aspectRatio(1f)
-            .graphicsLayer {
-                scaleX = breathe
-                scaleY = breathe
-            },
-    ) {
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.72f),
-                    Color(0xFFFFF0F6).copy(alpha = 0.4f),
-                    Color.Transparent,
-                ),
-            ),
         )
     }
 }
@@ -441,8 +427,48 @@ private fun hiveGrewLine(filled: Int, remaining: Int, nextLevel: Int) = buildAnn
     val emphasis = SpanStyle(fontWeight = FontWeight.Bold, color = TitleBrown)
     append("Your hive grew to ")
     withStyle(emphasis) { append(cellsLabel) }
-    append(" · ")
+    append(" • ")
     withStyle(emphasis) { append(remaining.toString()) }
     append(" more to ")
     withStyle(emphasis) { append("Level $nextLevel") }
+}
+
+@Preview(
+    name = "Celebration",
+    showBackground = true,
+    showSystemUi = true,
+    device = Devices.PIXEL_7,
+)
+@Composable
+private fun CelebrationViewPreview() {
+    val today = LocalDate.of(2026, 12, 5)
+    BeeProductiveTheme {
+        CelebrationView(
+            honey = 15,
+            cells = 1,
+            onDone = {},
+            snapshot = HiveSnapshot(
+                bee = BeeProfile(
+                    name = "Honey",
+                    personality = BeePersonality.PLAYFUL,
+                    outfitId = null,
+                ),
+                cycle = CycleView(
+                    id = 1L,
+                    lifeArea = LifeArea.HEALTH_ENERGY,
+                    dayIndex = 3,
+                    stage = CycleStage.NECTAR_FLOW,
+                ),
+                habits = listOf(
+                    HabitItem(1L, "Drink water", "", LifeArea.HEALTH_ENERGY, true, true),
+                    HabitItem(2L, "Deep work", "", LifeArea.WORK_GOALS, true, true),
+                    HabitItem(3L, "Read", "", LifeArea.MIND_FOCUS, true, true),
+                ),
+                honeyLedger = listOf(
+                    HoneyLedgerItem(cycleId = 1L, day = today, amount = 40),
+                ),
+                today = today,
+            ),
+        )
+    }
 }

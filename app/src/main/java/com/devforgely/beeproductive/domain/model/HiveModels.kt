@@ -38,10 +38,10 @@ enum class HarvestChoice {
 
 enum class CosmeticKind {
     OUTFIT,
-    THEME,
-    DECORATION,
+    FURNITURE,
     WALLPAPER,
     FLOORING,
+    TRAVEL,
 }
 
 data class SupportTier(

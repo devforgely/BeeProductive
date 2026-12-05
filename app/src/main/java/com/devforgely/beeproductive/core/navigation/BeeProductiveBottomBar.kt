@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -14,15 +15,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.devforgely.beeproductive.R
-import com.devforgely.beeproductive.core.theme.DuskSurface
 import com.devforgely.beeproductive.core.theme.RubikFontFamily
-import com.devforgely.beeproductive.core.theme.isDuskTheme
+
+private val TabBarTopPadding = 8.dp
+private val TabIconSize = 36.dp
+private val TabLabelLine = 14.sp
+
+/** Height of the tab icons and labels, above the system navigation bar. */
+@Composable
+fun hiveTabBarBodyHeight(): Dp {
+    val label = with(LocalDensity.current) { TabLabelLine.toDp() }
+    return TabBarTopPadding + TabIconSize + label
+}
 
 private data class HiveTab(val route: String, val label: String, val icon: Int)
 
@@ -38,15 +50,16 @@ private val hiveTabs = listOf(
 fun BeeProductiveBottomBar(
     currentRoute: String?,
     beeName: String,
+    modifier: Modifier = Modifier,
     onNavigate: (String) -> Unit,
 ) {
-    val night = isDuskTheme()
-    Surface(color = if (night) DuskSurface else Color(0xFFD19315)) {
+    Surface(modifier = modifier, color = Color(0xFFD19315)) {
+        val labelHeight = with(LocalDensity.current) { TabLabelLine.toDp() }
         Row(
             Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(top = 8.dp),
+                .padding(top = TabBarTopPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             hiveTabs.forEach { tab ->
@@ -61,14 +74,16 @@ fun BeeProductiveBottomBar(
                     Image(
                         painter = painterResource(tab.icon),
                         contentDescription = title,
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(TabIconSize),
                     )
                     Text(
                         text = title,
+                        modifier = Modifier.height(labelHeight),
                         color = if (selected) Color.White else Color.White.copy(alpha = 0.72f),
                         fontFamily = RubikFontFamily,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         fontSize = 11.sp,
+                        lineHeight = TabLabelLine,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

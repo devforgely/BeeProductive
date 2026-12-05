@@ -1,11 +1,17 @@
 package com.devforgely.beeproductive.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -17,9 +23,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.SolidColor
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -30,6 +36,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.devforgely.beeproductive.core.navigation.BeeProductiveBottomBar
 import com.devforgely.beeproductive.core.navigation.Routes
+import com.devforgely.beeproductive.core.navigation.hiveTabBarBodyHeight
 import com.devforgely.beeproductive.core.theme.BeeProductiveTheme
 import com.devforgely.beeproductive.core.theme.HiveBackdrop
 import com.devforgely.beeproductive.core.theme.SettingsBackground
@@ -46,11 +53,14 @@ import com.devforgely.beeproductive.ui.setting.SettingView
 import com.devforgely.beeproductive.ui.shop.ShopView
 import com.devforgely.beeproductive.ui.supporter.SupporterView
 
+private val SupporterBackdrop = Brush.verticalGradient(
+    listOf(Color(0xFF9585E8), SupporterPurple, Color(0xFF5E52C4)),
+)
+
 @Composable
 fun BeeProductiveApp(viewModel: BeeProductiveAppViewModel = hiltViewModel()) {
-    val dusk by viewModel.dusk.collectAsState()
     val start by viewModel.startRoute.collectAsState()
-    BeeProductiveTheme(dusk = dusk) {
+    BeeProductiveTheme {
         var initial by remember { mutableStateOf<String?>(null) }
         if (initial == null && start != null) {
             initial = start
@@ -83,21 +93,113 @@ private fun HiveNavHost(startRoute: String) {
     }
     HiveBackdrop {
         Scaffold(
-            containerColor = when (current) {
-                Routes.SETTINGS -> SettingsBackground
-                Routes.SUPPORTER -> SupporterPurple
-                Routes.ONBOARDING -> Color.White
-                else -> Color.Transparent
-            },
+            containerColor = Color.Transparent,
             contentColor = when (current) {
                 Routes.SUPPORTER -> Color.White
                 else -> MaterialTheme.colorScheme.onBackground
             },
-            bottomBar = {
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                NavHost(
+                    navController = nav,
+                    startDestination = startRoute,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal)),
+                ) {
+                    composable(Routes.ONBOARDING) {
+                        InsetPage(background = SolidColor(Color.White)) {
+                            OnboardingView(onFinished = {
+                                nav.navigate(Routes.HOME) {
+                                    popUpTo(Routes.ONBOARDING) { inclusive = true }
+                                }
+                            })
+                        }
+                    }
+                    composable(Routes.HOME) {
+                        InsetPage(statusBar = false, tabBar = true) {
+                            HomeView(
+                                onSettings = { nav.navigate(Routes.SETTINGS) },
+                                onFocus = { nav.navigate(Routes.FOCUS) },
+                                onCelebrate = { honey, cells ->
+                                    nav.navigate(Routes.celebration(honey, cells))
+                                },
+                            )
+                        }
+                    }
+                    composable(Routes.QUESTS) {
+                        InsetPage(tabBar = true) {
+                            QuestListView(onArea = { area -> nav.navigate(Routes.quest(area.name)) })
+                        }
+                    }
+                    composable(
+                        route = Routes.QUEST,
+                        arguments = listOf(navArgument("area") { type = NavType.StringType }),
+                    ) { backStack ->
+                        InsetPage(navigationBar = false) {
+                            QuestDetailView(
+                                areaName = backStack.arguments?.getString("area").orEmpty(),
+                                onBack = { nav.popBackStack() },
+                            )
+                        }
+                    }
+                    composable(Routes.HIVE) {
+                        InsetPage(tabBar = true) { HiveView() }
+                    }
+                    composable(Routes.SHOP) {
+                        ShopView(
+                            onClose = {
+                                nav.navigate(Routes.HOME) {
+                                    popUpTo(nav.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            onSupport = openSupporter,
+                        )
+                    }
+                    composable(Routes.BEE) {
+                        InsetPage(tabBar = true) { BeeView() }
+                    }
+                    composable(Routes.FOCUS) { FocusView(onBack = { nav.popBackStack() }) }
+                    composable(
+                        route = Routes.CELEBRATION,
+                        arguments = listOf(
+                            navArgument("honey") { type = NavType.IntType },
+                            navArgument("cells") { type = NavType.IntType },
+                        ),
+                    ) { backStack ->
+                        CelebrationView(
+                            honey = backStack.arguments?.getInt("honey") ?: 0,
+                            cells = backStack.arguments?.getInt("cells") ?: 0,
+                            onDone = { nav.popBackStack() },
+                            viewModel = hiveViewModel,
+                        )
+                    }
+                    composable(Routes.SETTINGS) {
+                        InsetPage(background = SolidColor(SettingsBackground)) {
+                            SettingView(
+                                onBack = { nav.popBackStack() },
+                                onSupport = openSupporter,
+                            )
+                        }
+                    }
+                    composable(Routes.SUPPORTER) {
+                        InsetPage(background = SupporterBackdrop) {
+                            SupporterView(onClose = { nav.popBackStack() })
+                        }
+                    }
+                }
                 if (showBar) {
                     BeeProductiveBottomBar(
                         currentRoute = current,
                         beeName = snapshot.bee?.name ?: "Bee",
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth(),
                     ) { route ->
                         nav.navigate(route) {
                             popUpTo(nav.graph.findStartDestination().id) {
@@ -108,110 +210,41 @@ private fun HiveNavHost(startRoute: String) {
                         }
                     }
                 }
-            },
-        ) { padding ->
-            val layoutDirection = LocalLayoutDirection.current
-        val hostPadding = when (current) {
-            Routes.QUEST -> PaddingValues(
-                start = padding.calculateStartPadding(layoutDirection),
-                top = padding.calculateTopPadding(),
-                end = padding.calculateEndPadding(layoutDirection),
-            )
-            Routes.HOME -> PaddingValues(
-                start = padding.calculateStartPadding(layoutDirection),
-                top = 0.dp,
-                end = padding.calculateEndPadding(layoutDirection),
-                bottom = padding.calculateBottomPadding(),
-            )
-            Routes.SHOP -> PaddingValues(
-                start = padding.calculateStartPadding(layoutDirection),
-                top = 0.dp,
-                end = padding.calculateEndPadding(layoutDirection),
-                bottom = 0.dp,
-            )
-            Routes.CELEBRATION -> PaddingValues(
-                start = padding.calculateStartPadding(layoutDirection),
-                top = 0.dp,
-                end = padding.calculateEndPadding(layoutDirection),
-                bottom = 0.dp,
-            )
-            else -> padding
-        }
-            NavHost(
-                navController = nav,
-                startDestination = startRoute,
-                modifier = Modifier.padding(hostPadding),
-            ) {
-                composable(Routes.ONBOARDING) {
-                    OnboardingView(onFinished = {
-                        nav.navigate(Routes.HOME) {
-                            popUpTo(Routes.ONBOARDING) { inclusive = true }
-                        }
-                    })
-                }
-                composable(Routes.HOME) {
-                    HomeView(
-                        onSettings = { nav.navigate(Routes.SETTINGS) },
-                        onFocus = { nav.navigate(Routes.FOCUS) },
-                        onCelebrate = { honey, cells ->
-                            nav.navigate(Routes.celebration(honey, cells))
-                        },
-                    )
-                }
-                composable(Routes.QUESTS) {
-                    QuestListView(onArea = { area -> nav.navigate(Routes.quest(area.name)) })
-                }
-                composable(
-                    route = Routes.QUEST,
-                    arguments = listOf(navArgument("area") { type = NavType.StringType }),
-                ) { backStack ->
-                    QuestDetailView(
-                        areaName = backStack.arguments?.getString("area").orEmpty(),
-                        onBack = { nav.popBackStack() },
-                    )
-                }
-                composable(Routes.HIVE) { HiveView() }
-                composable(Routes.SHOP) {
-                    ShopView(
-                        onClose = {
-                            nav.navigate(Routes.HOME) {
-                                popUpTo(nav.graph.findStartDestination().id) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        onSupport = openSupporter,
-                        bottomInset = padding.calculateBottomPadding(),
-                    )
-                }
-                composable(Routes.BEE) { BeeView() }
-                composable(Routes.FOCUS) { FocusView(onBack = { nav.popBackStack() }) }
-                composable(
-                    route = Routes.CELEBRATION,
-                    arguments = listOf(
-                        navArgument("honey") { type = NavType.IntType },
-                        navArgument("cells") { type = NavType.IntType },
-                    ),
-                ) { backStack ->
-                    CelebrationView(
-                        honey = backStack.arguments?.getInt("honey") ?: 0,
-                        cells = backStack.arguments?.getInt("cells") ?: 0,
-                        onDone = { nav.popBackStack() },
-                        viewModel = hiveViewModel,
-                    )
-                }
-                composable(Routes.SETTINGS) {
-                    SettingView(
-                        onBack = { nav.popBackStack() },
-                        onSupport = openSupporter,
-                    )
-                }
-                composable(Routes.SUPPORTER) {
-                    SupporterView(onClose = { nav.popBackStack() })
-                }
             }
         }
+    }
+}
+
+@Composable
+private fun InsetPage(
+    statusBar: Boolean = true,
+    tabBar: Boolean = false,
+    navigationBar: Boolean = true,
+    background: Brush? = null,
+    content: @Composable () -> Unit,
+) {
+    val tabBody = hiveTabBarBodyHeight()
+    val clearNavigationBar = navigationBar || tabBar
+    Box(
+        Modifier
+            .fillMaxSize()
+            .then(if (background != null) Modifier.background(background) else Modifier)
+            .then(
+                if (statusBar) {
+                    Modifier.windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top))
+                } else {
+                    Modifier
+                },
+            )
+            .then(if (tabBar) Modifier.padding(bottom = tabBody) else Modifier)
+            .then(
+                if (clearNavigationBar) {
+                    Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
+        content()
     }
 }

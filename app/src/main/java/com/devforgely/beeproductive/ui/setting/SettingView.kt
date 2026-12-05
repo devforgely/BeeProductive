@@ -54,7 +54,6 @@ import com.devforgely.beeproductive.core.theme.DeepAmber
 import com.devforgely.beeproductive.core.theme.HoneyGold
 import com.devforgely.beeproductive.core.theme.Ink
 import com.devforgely.beeproductive.core.theme.InkSoft
-import com.devforgely.beeproductive.core.theme.SettingsBackground
 import com.devforgely.beeproductive.core.theme.SupporterPurple
 import com.devforgely.beeproductive.core.theme.SupporterPurpleDeep
 import com.devforgely.beeproductive.core.theme.Sky
@@ -77,7 +76,7 @@ fun SettingView(
 ) {
     val prefs by viewModel.prefs.collectAsState()
     var notificationsOpen by remember { mutableStateOf(false) }
-    PaperPage(background = SettingsBackground) {
+    PaperPage {
         HiveBackButton(onBack)
         Column(Modifier.fillMaxWidth()) {
             SettingsSectionLabel("Account")

@@ -1,7 +1,9 @@
 package com.devforgely.beeproductive.ui.shop
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -21,19 +23,33 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -44,10 +60,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,19 +73,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -78,30 +100,24 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import coil3.ImageLoader
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.svg.SvgDecoder
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import com.devforgely.beeproductive.R
-import com.devforgely.beeproductive.core.theme.Amber
 import com.devforgely.beeproductive.core.theme.Blush
-import com.devforgely.beeproductive.core.theme.BlushDeep
-import com.devforgely.beeproductive.core.theme.CreamDeep
-import com.devforgely.beeproductive.core.theme.DeepAmber
-import com.devforgely.beeproductive.core.theme.HiveFloor
-import com.devforgely.beeproductive.core.theme.HiveFloorDeep
-import com.devforgely.beeproductive.core.theme.HiveWall
-import com.devforgely.beeproductive.core.theme.HiveWood
-import com.devforgely.beeproductive.core.theme.HiveWoodDeep
 import com.devforgely.beeproductive.core.theme.HoneyGold
 import com.devforgely.beeproductive.core.theme.RubikFontFamily
-import com.devforgely.beeproductive.core.theme.Sage
 import com.devforgely.beeproductive.core.theme.SageDeep
 import com.devforgely.beeproductive.core.theme.Sky
-import com.devforgely.beeproductive.core.theme.SkyDeep
-import com.devforgely.beeproductive.core.theme.isDuskTheme
 import com.devforgely.beeproductive.domain.model.Cosmetic
 import com.devforgely.beeproductive.domain.model.CosmeticCatalog
 import com.devforgely.beeproductive.domain.model.CosmeticKind
@@ -112,23 +128,29 @@ import com.devforgely.beeproductive.ui.onboarding.rememberBeeTraitsComposition
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.time.Duration.Companion.seconds
 
 private val ShopSky = Color(0xFF4EC6F5)
-private val ShopSkyNight = Color(0xFF1F5878)
 private val PlusCard = Color(0xFF8090F6)
+private val PlusBorder = Color(0xFFD2F1FC)
 private val PlusInk = Color(0xFF3D4458)
-private val Wood = Color(0xFFC4843A)
-private val WoodNight = Color(0xFF8A5528)
+private val BrambleName = Color(0xFFDC3A32)
+private val BrambleLine = Color(0xFF4A4A4A)
+private val Wood = Color(0xFFB57532)
 private val WoodSelected = Color(0xFFDCA15A)
-private val WoodSelectedNight = Color(0xFFB47A3E)
+private val Ceiling = Color(0xFF3C2618)
+private val CeilingLip = Color(0xFF2A1A10)
+private val PostFace = Color(0xFFA86B32)
+private val PostEdge = Color(0xFF7C4E22)
 private val FreePill = Color(0xFFFFE7A0)
 private val FreeInk = Color(0xFFC47A1A)
 private val RefreshBlue = Color(0xFF3DB7EA)
-private val ShelfShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+private val ShelfShape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)
 private val CardShape = RoundedCornerShape(22.dp)
+
+// Body midpoint of the bear artwork. The lower half of the body continues behind the shelf.
+private const val BearAboveShelf = 0.78f
 
 private data class Swatch(val face: Color, val lip: Color)
 
@@ -138,16 +160,16 @@ private val swatches = listOf(
     Swatch(Color(0xFFF6B0CC), Color(0xFFE07AA4)),
 )
 
-private enum class ShopMode(val label: String) {
-    Catalog("Catalog"),
-    Owned("Owned"),
+private enum class ShopMode(val label: String, val icon: Int) {
+    Catalog("Catalog", R.drawable.catalog),
+    Owned("Owned", R.drawable.owned),
 }
 
-private enum class ShopShelf(val label: String, val kind: CosmeticKind?) {
-    Furniture("Furniture", CosmeticKind.DECORATION),
-    Wallpaper("Wallpaper", CosmeticKind.WALLPAPER),
-    Flooring("Flooring", CosmeticKind.FLOORING),
-    Travel("Travel", null),
+private enum class ShopShelf(val label: String, val kind: CosmeticKind, val icon: Int) {
+    Furniture("Furniture", CosmeticKind.FURNITURE, R.drawable.furniture),
+    Wallpaper("Wallpaper", CosmeticKind.WALLPAPER, R.drawable.wallpaper),
+    Flooring("Flooring", CosmeticKind.FLOORING, R.drawable.flooring),
+    Travel("Travel", CosmeticKind.TRAVEL, R.drawable.travel),
 }
 
 private val brambleLines = listOf(
@@ -163,20 +185,26 @@ private val brambleLines = listOf(
 fun ShopView(
     onClose: () -> Unit = {},
     onSupport: () -> Unit = {},
-    bottomInset: Dp = 0.dp,
     viewModel: HiveViewModel = hiltViewModel(),
 ) {
     val snapshot by viewModel.snapshot.collectAsState()
     val prefs by viewModel.prefs.collectAsState()
-    val night = isDuskTheme()
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = view.context.findActivity()?.window ?: return@SideEffect
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
+        }
+        DisposableEffect(Unit) {
+            onDispose {
+                val window = view.context.findActivity()?.window ?: return@onDispose
+                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = true
+            }
+        }
+    }
+    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bee = snapshot.bee
-    val wearing = setOfNotNull(
-        bee?.outfitId,
-        bee?.themeId,
-        bee?.decorationId,
-        bee?.wallpaperId,
-        bee?.flooringId,
-    )
+    val wearing = bee?.equippedIds().orEmpty()
     var mode by remember { mutableStateOf(ShopMode.Catalog) }
     var shelf by remember { mutableStateOf(ShopShelf.Furniture) }
     var shift by remember { mutableIntStateOf(0) }
@@ -215,19 +243,9 @@ fun ShopView(
         spin.animateTo(shift * 180f, tween(durationMillis = 280, easing = FastOutSlowInEasing))
     }
 
-    val sky by animateColorAsState(
-        targetValue = shopSky(bee?.themeId, night),
-        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
-        label = "shop-sky",
-    )
     val pool = remember(shelf, mode, snapshot.ownedIds, now.toLocalDate(), shift) {
-        val kind = shelf.kind
-        val base = if (kind == null) {
-            emptyList()
-        } else {
-            CosmeticCatalog.all.filter { item ->
-                item.kind == kind && (mode == ShopMode.Catalog || item.id in snapshot.ownedIds)
-            }
+        val base = CosmeticCatalog.all.filter { item ->
+            item.kind == shelf.kind && (mode == ShopMode.Catalog || item.id in snapshot.ownedIds)
         }
         featured(base, shift, now.dayOfYear)
     }
@@ -241,108 +259,150 @@ fun ShopView(
     Box(
         Modifier
             .fillMaxSize()
-            .background(sky),
+            .background(ShopSky),
     ) {
         Column(Modifier.fillMaxSize()) {
             ShopTopBar(
                 balance = snapshot.balance,
                 mode = mode,
-                night = night,
                 onClose = onClose,
                 onMode = { mode = it },
             )
-            PlusBanner(
-                supporter = prefs.supporter,
-                appear = appear,
-                onSupport = onSupport,
-                modifier = Modifier
-                    .zIndex(1f)
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-            )
-            Box(
+            BoxWithConstraints(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth(),
             ) {
-                ShopMascot(
-                    line = note ?: brambleLines[lineIndex],
-                    decorationId = bee?.decorationId,
-                    pop = pop.value,
+                val peek = shelfPeekHeight(bottomInset)
+                Column(Modifier.fillMaxSize()) {
+                    ShopBannerHang(
+                        supporter = prefs.supporter,
+                        appear = appear,
+                        onSupport = onSupport,
+                    )
+                    ShopMascot(
+                        line = note ?: brambleLines[lineIndex],
+                        pop = pop.value,
+                        appear = appear,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(peek))
+                }
+                ItemShelf(
+                    items = pool,
+                    emptyText = emptyText,
+                    owned = snapshot.ownedIds,
+                    wearing = wearing,
+                    shelf = shelf,
+                    refreshLabel = refreshLabel(now),
+                    spin = spin.value,
                     appear = appear,
-                    modifier = Modifier.fillMaxSize(),
+                    maxHeight = maxHeight,
+                    collapsedHeight = peek,
+                    bottomInset = bottomInset,
+                    onRefresh = { shift += 1 },
+                    onShelf = {
+                        shelf = it
+                        note = null
+                    },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    onBuy = { item ->
+                        val already = item.id in snapshot.ownedIds
+                        viewModel.buy(item.id) { outcome ->
+                            note = when (outcome) {
+                                ShopOutcome.Purchased ->
+                                    if (already) "Wearing ${item.name}. Honey of a choice."
+                                    else "${item.name} is yours. I licked the ribbon. Sorry."
+                                ShopOutcome.TooExpensive ->
+                                    "A little more honey and it is yours. I can wait. I have snacks."
+                                ShopOutcome.Missing -> "That one flew off. I only turned around for a snack."
+                            }
+                        }
+                    },
                 )
             }
-            ItemShelf(
-                items = pool,
-                emptyText = emptyText,
-                owned = snapshot.ownedIds,
-                wearing = wearing,
-                shelf = shelf,
-                night = night,
-                refreshLabel = refreshLabel(now),
-                spin = spin.value,
-                appear = appear,
-                onRefresh = { shift += 1 },
-                onShelf = {
-                    shelf = it
-                    note = null
-                },
-                bottomInset = bottomInset,
-                onBuy = { item ->
-                    val already = item.id in snapshot.ownedIds
-                    viewModel.buy(item.id) { outcome ->
-                        note = when (outcome) {
-                            ShopOutcome.Purchased ->
-                                if (already) "Wearing ${item.name}. Honey of a choice."
-                                else "${item.name} is yours. I licked the ribbon. Sorry."
-                            ShopOutcome.TooExpensive ->
-                                "A little more honey and it is yours. I can wait. I have snacks."
-                            ShopOutcome.Missing -> "That one flew off. I only turned around for a snack."
-                        }
-                    }
-                },
-            )
         }
     }
 }
 
 @Composable
 private fun BrambleSpeech(line: String, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(16.dp)
-    Column(
-        modifier
-            .widthIn(max = 248.dp)
-            .shadow(6.dp, shape, ambientColor = Color(0x14000000), spotColor = Color(0x1A000000))
-            .clip(shape)
-            .background(Color.White)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-    ) {
+    val bubble = RoundedCornerShape(22.dp)
+    val nameChip = RoundedCornerShape(8.dp)
+    Box(modifier.widthIn(max = 260.dp)) {
+        Canvas(
+            Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 20.dp)
+                .size(17.dp, 22.dp),
+        ) {
+            val tail = Path().apply {
+                moveTo(size.width * 0.04f, 0f)
+                lineTo(size.width * 0.96f, 0f)
+                quadraticTo(
+                    size.width * 0.62f,
+                    size.height * 0.38f,
+                    size.width * 0.36f,
+                    size.height * 0.82f
+                )
+                quadraticTo(
+                    size.width * 0.24f,
+                    size.height,
+                    size.width * 0.14f,
+                    size.height * 0.68f
+                )
+                quadraticTo(
+                    size.width * 0.04f,
+                    size.height * 0.28f,
+                    size.width * 0.04f,
+                    0f
+                )
+                close()
+            }
+            drawPath(tail, Color.White)
+        }
+        Column(
+            Modifier
+                .padding(top = 12.dp, bottom = 15.dp)
+                .shadow(8.dp, bubble, ambientColor = Color(0x14000000), spotColor = Color(0x1A000000))
+                .clip(bubble)
+                .background(Color.White)
+                .padding(start = 14.dp, top = 28.dp, end = 14.dp, bottom = 18.dp),
+        ) {
+            AnimatedContent(
+                targetState = line,
+                transitionSpec = {
+                    (fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                        scaleIn(initialScale = 0.96f, animationSpec = tween(200, easing = FastOutSlowInEasing)))
+                        .togetherWith(fadeOut(tween(120, easing = FastOutLinearInEasing)))
+                },
+                label = "bramble-line",
+            ) { spoken ->
+                Text(
+                    text = spoken,
+                    color = BrambleLine,
+                    fontFamily = RubikFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
+                )
+            }
+        }
         Text(
             text = "Mr.Bramble",
-            color = Color(0xFF2C2C2C),
+            color = Color.White,
             fontFamily = RubikFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 15.sp,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 14.sp,
+            modifier = Modifier
+                .padding(start = 12.dp)
+                .shadow(3.dp, nameChip, ambientColor = Color(0x26000000), spotColor = Color(0x33000000))
+                .clip(nameChip)
+                .background(BrambleName)
+                .padding(horizontal = 10.dp, vertical = 5.dp),
         )
-        AnimatedContent(
-            targetState = line,
-            transitionSpec = {
-                (fadeIn(tween(200, easing = FastOutSlowInEasing)) +
-                    scaleIn(initialScale = 0.96f, animationSpec = tween(200, easing = FastOutSlowInEasing)))
-                    .togetherWith(fadeOut(tween(120, easing = FastOutLinearInEasing)))
-            },
-            label = "bramble-line",
-        ) { spoken ->
-            Text(
-                text = spoken,
-                color = Color(0xFF8E8E93),
-                fontFamily = RubikFontFamily,
-                fontWeight = FontWeight.Normal,
-                fontSize = 14.sp,
-                lineHeight = 18.sp,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-        }
     }
 }
 
@@ -350,52 +410,69 @@ private fun BrambleSpeech(line: String, modifier: Modifier = Modifier) {
 private fun ShopTopBar(
     balance: Int,
     mode: ShopMode,
-    night: Boolean,
     onClose: () -> Unit,
     onMode: (ShopMode) -> Unit,
 ) {
-    Row(
+    Column(
         Modifier
-            .zIndex(1f)
-            .statusBarsPadding()
+            .zIndex(3f)
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .shadow(10.dp)
+            .background(Ceiling)
+            .statusBarsPadding(),
     ) {
-        val closeInteraction = remember { MutableInteractionSource() }
-        val closeScale = pressScale(closeInteraction)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .height(42.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val closeInteraction = remember { MutableInteractionSource() }
+            val closeScale = pressScale(closeInteraction)
+            Box(
+                Modifier
+                    .size(36.dp)
+                    .graphicsLayer {
+                        scaleX = closeScale
+                        scaleY = closeScale
+                    }
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .clickable(
+                        interactionSource = closeInteraction,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onClose,
+                    )
+                    .semantics { contentDescription = "Close shop" },
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_x),
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                    colorFilter = ColorFilter.tint(Color(0xFF2A2A2A)),
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            HoneyBalanceChip(balance)
+            Spacer(Modifier.weight(1f))
+            ShopMode.entries.forEach { entry ->
+                ShopModeButton(
+                    mode = entry,
+                    selected = mode == entry,
+                    onClick = { onMode(entry) },
+                )
+                if (entry != ShopMode.Owned) Spacer(Modifier.width(10.dp))
+            }
+        }
         Box(
             Modifier
-                .size(36.dp)
-                .graphicsLayer {
-                    scaleX = closeScale
-                    scaleY = closeScale
-                }
-                .clip(CircleShape)
-                .background(Color.White)
-                .clickable(
-                    interactionSource = closeInteraction,
-                    indication = null,
-                    role = Role.Button,
-                    onClick = onClose,
-                )
-                .semantics { contentDescription = "Close shop" },
-            contentAlignment = Alignment.Center,
-        ) {
-            Canvas(Modifier.size(16.dp)) { drawCloseMark() }
-        }
-        Spacer(Modifier.width(8.dp))
-        HoneyBalanceChip(balance)
-        Spacer(Modifier.weight(1f))
-        ShopMode.entries.forEach { entry ->
-            ShopModeButton(
-                mode = entry,
-                selected = mode == entry,
-                night = night,
-                onClick = { onMode(entry) },
-            )
-            if (entry != ShopMode.Owned) Spacer(Modifier.width(8.dp))
-        }
+                .fillMaxWidth()
+                .height(5.dp)
+                .background(CeilingLip),
+        )
     }
 }
 
@@ -403,45 +480,96 @@ private fun ShopTopBar(
 private fun ShopModeButton(
     mode: ShopMode,
     selected: Boolean,
-    night: Boolean,
     onClick: () -> Unit,
 ) {
-    Column(
+    Row(
         Modifier
+            .height(42.dp)
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics {
                 this.selected = selected
                 contentDescription = mode.label
-            }
-            .padding(horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            },
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Canvas(Modifier.size(28.dp)) {
-            when (mode) {
-                ShopMode.Catalog -> drawCatalogMark()
-                ShopMode.Owned -> drawOwnedMark()
-            }
-        }
-        Text(
-            text = mode.label,
-            color = Color.White,
-            fontFamily = RubikFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 11.sp,
+        Image(
+            painter = painterResource(mode.icon),
+            contentDescription = null,
+            modifier = Modifier.size(36.dp),
         )
-        Box(
-            Modifier
-                .padding(top = 3.dp)
-                .width(4.dp)
-                .height(10.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(
-                    when {
-                        !selected -> Color.Transparent
-                        night -> HoneyGold
-                        else -> Color(0xFFF08A2A)
-                    },
-                ),
+        Spacer(Modifier.width(6.dp))
+        Column(Modifier.width(IntrinsicSize.Max)) {
+            Text(
+                text = mode.label,
+                color = Color.White,
+                fontFamily = RubikFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp,
+            )
+            Box(
+                Modifier
+                    .padding(top = 2.dp)
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(if (selected) Color(0xFFF08A2A) else Color.Transparent),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ShopBannerHang(
+    supporter: Boolean,
+    appear: Float,
+    onSupport: () -> Unit,
+) {
+    Box(
+        Modifier
+            .zIndex(1f)
+            .fillMaxWidth()
+            .graphicsLayer {
+                val shown = reveal(appear, 0.05f)
+                alpha = shown
+                translationY = (1f - shown) * 18.dp.toPx()
+            },
+    ) {
+        ShopPost(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = 46.dp)
+                .offset(y = (-8).dp)
+                .width(22.dp)
+                .height(80.dp),
+        )
+        ShopPost(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(end = 46.dp)
+                .offset(y = (-8).dp)
+                .width(22.dp)
+                .height(80.dp),
+        )
+        PlusBanner(
+            supporter = supporter,
+            onSupport = onSupport,
+            modifier = Modifier
+                .zIndex(1f)
+                .padding(start = 16.dp, end = 16.dp, top = 48.dp, bottom = 6.dp),
+        )
+    }
+}
+
+@Composable
+private fun ShopPost(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val radius = CornerRadius(size.width * 0.3f, size.width * 0.3f)
+        drawRoundRect(color = PostEdge, cornerRadius = radius)
+        drawRoundRect(
+            color = PostFace,
+            topLeft = Offset(size.width * 0.22f, 0f),
+            size = Size(size.width * 0.56f, size.height),
+            cornerRadius = CornerRadius(size.width * 0.16f, size.width * 0.16f),
         )
     }
 }
@@ -449,7 +577,6 @@ private fun ShopModeButton(
 @Composable
 private fun PlusBanner(
     supporter: Boolean,
-    appear: Float,
     onSupport: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -465,12 +592,8 @@ private fun PlusBanner(
     val scale = pressScale(interaction)
     Row(
         modifier
-            .graphicsLayer {
-                val reveal = reveal(appear, 0.05f)
-                alpha = reveal
-                translationY = (1f - reveal) * 18.dp.toPx()
-            }
             .shadow(10.dp, shape, ambientColor = Color(0x33000000), spotColor = Color(0x40000000))
+            .border(3.dp, PlusBorder, shape)
             .clip(shape)
             .background(PlusCard)
             .padding(14.dp),
@@ -509,7 +632,7 @@ private fun PlusBanner(
                 text = if (supporter) {
                     "Thank you. Another gift is welcome, and every feature stays free."
                 } else {
-                    "A gift for the person who builds this hive. Every feature stays free."
+                    "A gift for the developer who built this app. Every feature stays free."
                 },
                 color = Color.White,
                 fontFamily = RubikFontFamily,
@@ -578,64 +701,60 @@ private fun PlusBee(phase: Float, modifier: Modifier = Modifier) {
 @Composable
 private fun ShopMascot(
     line: String,
-    decorationId: String?,
     pop: Float,
     appear: Float,
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier) {
         val gap = maxHeight
-        val bearWidth = minOf(maxWidth * 0.58f, 280.dp)
-        val imageHeight = bearWidth * (2274f / 1856f)
-        // Top of the artwork includes the hat. The box only cuts off the legs.
-        val visibleHeight = minOf(imageHeight * 0.72f, gap)
+        val artworkRatio = 2274f / 1856f
+        var bearWidth = minOf(maxWidth * 0.68f, 300.dp)
+        var imageHeight = bearWidth * artworkRatio
+        val headroom = (gap - 12.dp).coerceAtLeast(0.dp)
+        val tallest = if (headroom > 0.dp) headroom / BearAboveShelf else imageHeight
+        if (imageHeight > tallest) {
+            imageHeight = tallest
+            bearWidth = imageHeight / artworkRatio
+        }
+        val shown = imageHeight * BearAboveShelf
+        val visualTop = (gap - shown).coerceAtLeast(0.dp)
+        val bearStart = (-30).dp
         BrambleSpeech(
             line = line,
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .zIndex(2f)
                 .padding(
-                    start = 8.dp + bearWidth - 12.dp,
-                    top = (gap - visibleHeight).coerceAtLeast(0.dp) + 8.dp,
+                    start = (bearWidth * 0.58f + bearStart).coerceAtMost((maxWidth - 156.dp).coerceAtLeast(0.dp)),
+                    top = visualTop,
                     end = 12.dp,
                 )
-                .widthIn(max = (maxWidth - bearWidth).coerceIn(136.dp, 210.dp))
+                .offset(x = 16.dp, y = (-10).dp)
+                .widthIn(max = 252.dp)
                 .graphicsLayer { alpha = reveal(appear, 0.08f) },
         )
         Box(
             Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = 8.dp)
-                .size(bearWidth, visibleHeight)
-                .clipToBounds(),
+                .offset(x = bearStart)
+                .requiredSize(bearWidth, imageHeight),
         ) {
             Image(
                 painter = painterResource(R.drawable.bear),
                 contentDescription = "Mr.Bramble",
-                contentScale = ContentScale.FillWidth,
-                alignment = Alignment.TopCenter,
+                contentScale = ContentScale.FillBounds,
                 modifier = Modifier
                     .requiredSize(bearWidth, imageHeight)
                     .graphicsLayer {
+                        translationY = imageHeight.toPx() * (1f - BearAboveShelf)
                         val reveal = reveal(appear, 0.12f)
                         alpha = reveal
                         val settle = 0.88f + 0.12f * reveal
                         scaleX = settle * pop
                         scaleY = settle * pop
-                        transformOrigin = TransformOrigin(0.5f, 0f)
+                        transformOrigin = TransformOrigin(0.5f, 0.62f)
                     },
             )
-        }
-        if (decorationId != null) {
-            Canvas(
-                Modifier
-                    .align(Alignment.BottomStart)
-                    .zIndex(1f)
-                    .padding(start = bearWidth - 4.dp, bottom = 4.dp)
-                    .size(44.dp),
-            ) {
-                drawShelfItem(decorationId)
-            }
         }
     }
 }
@@ -647,36 +766,90 @@ private fun ItemShelf(
     owned: Set<String>,
     wearing: Set<String>,
     shelf: ShopShelf,
-    night: Boolean,
     refreshLabel: String,
     spin: Float,
     appear: Float,
+    maxHeight: Dp,
+    collapsedHeight: Dp,
     bottomInset: Dp,
     onRefresh: () -> Unit,
     onShelf: (ShopShelf) -> Unit,
     onBuy: (Cosmetic) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val wood = if (night) WoodNight else Wood
-    val selected = if (night) WoodSelectedNight else WoodSelected
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val imageLoader = remember(context) {
+        ImageLoader.Builder(context.applicationContext)
+            .components { add(SvgDecoder.Factory()) }
+            .build()
+    }
+    val wood = Wood
+    val selected = WoodSelected
+    val gridState = rememberLazyGridState()
+    val expansion = remember { mutableFloatStateOf(0f) }
+    val canExpand = items.size > ShelfSlots
+    val peekHeight = collapsedHeight.coerceAtMost(maxHeight)
+    val shelfHeight = lerp(peekHeight, maxHeight, expansion.floatValue)
+    val rangePx = with(density) { (maxHeight - peekHeight).toPx().coerceAtLeast(1f) }
+    val nestedScroll = remember(rangePx, canExpand, gridState) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (!canExpand) return Offset.Zero
+                val delta = available.y
+                if (delta < 0f && expansion.floatValue < 1f) {
+                    val old = expansion.floatValue
+                    val next = (old - delta / rangePx).coerceIn(0f, 1f)
+                    expansion.floatValue = next
+                    return Offset(0f, -(next - old) * rangePx)
+                }
+                val atTop = gridState.firstVisibleItemIndex == 0 &&
+                    gridState.firstVisibleItemScrollOffset == 0
+                if (delta > 0f && expansion.floatValue > 0f && atTop) {
+                    val old = expansion.floatValue
+                    val next = (old - delta / rangePx).coerceIn(0f, 1f)
+                    expansion.floatValue = next
+                    return Offset(0f, (old - next) * rangePx)
+                }
+                return Offset.Zero
+            }
+        }
+    }
+    val headerDrag = rememberDraggableState { delta ->
+        if (!canExpand) return@rememberDraggableState
+        val next = (expansion.floatValue - delta / rangePx).coerceIn(0f, 1f)
+        expansion.floatValue = next
+    }
+    LaunchedEffect(shelf, items.size <= ShelfSlots) {
+        expansion.floatValue = 0f
+        gridState.scrollToItem(0)
+    }
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
-            .zIndex(1f)
+            .height(shelfHeight)
+            .zIndex(2f)
             .graphicsLayer {
                 val reveal = reveal(appear, 0.2f)
                 alpha = reveal
                 translationY = (1f - reveal) * 28.dp.toPx()
             }
+            .nestedScroll(nestedScroll)
             .shadow(12.dp, ShelfShape, clip = false)
             .clip(ShelfShape)
             .background(wood)
-            .padding(bottom = bottomInset)
-            .padding(top = 14.dp),
+            .padding(bottom = bottomInset),
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .draggable(
+                    state = headerDrag,
+                    orientation = Orientation.Vertical,
+                    enabled = canExpand,
+                )
+                .padding(start = 16.dp, end = 16.dp, top = 14.dp)
+                .semantics { contentDescription = "Drag to expand the shelf" },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -684,7 +857,7 @@ private fun ItemShelf(
                 color = Color.White,
                 fontFamily = RubikFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
+                fontSize = 18.sp,
                 modifier = Modifier.weight(1f),
             )
             FreeRefresh(spin = spin, onClick = onRefresh)
@@ -702,14 +875,13 @@ private fun ItemShelf(
             },
             label = "shelf-items",
             modifier = Modifier
+                .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp),
         ) { (row, message) ->
             if (row.isEmpty()) {
                 Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(136.dp),
+                    Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -722,23 +894,27 @@ private fun ItemShelf(
                     )
                 }
             } else {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(136.dp),
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(ShelfSlots),
+                    state = gridState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    userScrollEnabled = canExpand,
                 ) {
-                    row.forEachIndexed { index, item ->
-                        key(item.id) {
-                            ShelfCard(
-                                item = item,
-                                swatch = swatches[index % swatches.size],
-                                owned = item.id in owned,
-                                wearing = item.id in wearing,
-                                onBuy = { onBuy(item) },
-                                modifier = if (row.size == 1) Modifier.width(112.dp) else Modifier.weight(1f),
-                            )
-                        }
+                    itemsIndexed(row, key = { _, item -> item.id }) { index, item ->
+                        ShelfCard(
+                            item = item,
+                            swatch = swatches[index % swatches.size],
+                            owned = item.id in owned,
+                            wearing = item.id in wearing,
+                            imageLoader = imageLoader,
+                            onBuy = { onBuy(item) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(ShelfCardHeight),
+                        )
                     }
                 }
             }
@@ -780,7 +956,7 @@ private fun FreeRefresh(spin: Float, onClick: () -> Unit) {
                 role = Role.Button,
                 onClick = onClick,
             )
-            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .padding(horizontal = 12.dp, vertical = 7.dp)
             .semantics { contentDescription = "Refresh items for free" },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -789,16 +965,17 @@ private fun FreeRefresh(spin: Float, onClick: () -> Unit) {
             color = FreeInk,
             fontFamily = RubikFontFamily,
             fontWeight = FontWeight.ExtraBold,
-            fontSize = 13.sp,
+            fontSize = 14.sp,
         )
-        Spacer(Modifier.width(4.dp))
-        Canvas(
-            Modifier
-                .size(16.dp)
+        Spacer(Modifier.width(6.dp))
+        Image(
+            painter = painterResource(R.drawable.ic_refresh),
+            contentDescription = null,
+            modifier = Modifier
+                .size(20.dp)
                 .graphicsLayer { rotationZ = spin },
-        ) {
-            drawRefreshGlyph()
-        }
+            colorFilter = ColorFilter.tint(RefreshBlue),
+        )
     }
 }
 
@@ -808,6 +985,7 @@ private fun ShelfCard(
     swatch: Swatch,
     owned: Boolean,
     wearing: Boolean,
+    imageLoader: ImageLoader,
     onBuy: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -841,13 +1019,27 @@ private fun ShelfCard(
             .semantics { contentDescription = description },
     ) {
         Column(Modifier.fillMaxSize()) {
-            Canvas(
+            Box(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .background(swatch.face),
+                    .background(swatch.face)
+                    .padding(10.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                drawShelfItem(item.id)
+                val assetPath = item.assetPath
+                if (!assetPath.isNullOrBlank()) {
+                    val context = LocalContext.current
+                    AsyncImage(
+                        model = ImageRequest.Builder(context)
+                            .data("file:///android_asset/$assetPath")
+                            .build(),
+                        contentDescription = null,
+                        imageLoader = imageLoader,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit,
+                    )
+                }
             }
             Row(
                 Modifier
@@ -915,25 +1107,20 @@ private fun RowScope.ShelfTab(
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (shelf == ShopShelf.Travel) {
-            Text(
-                text = "?",
-                color = Color.White,
-                fontFamily = RubikFontFamily,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 20.sp,
-                lineHeight = 22.sp,
-                modifier = Modifier.height(26.dp),
-            )
-        } else {
-            Canvas(Modifier.size(26.dp)) { drawShelfGlyph(shelf) }
-        }
+        val labelHeight = with(LocalDensity.current) { 14.sp.toDp() }
+        Image(
+            painter = painterResource(shelf.icon),
+            contentDescription = null,
+            modifier = Modifier.size(36.dp),
+        )
         Text(
             text = shelf.label,
+            modifier = Modifier.height(labelHeight),
             color = Color.White,
             fontFamily = RubikFontFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 10.sp,
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -957,8 +1144,15 @@ private fun reveal(progress: Float, start: Float): Float =
 private fun featured(items: List<Cosmetic>, shift: Int, dayOfYear: Int): List<Cosmetic> {
     if (items.size < 2) return items
     val offset = (dayOfYear + shift).mod(items.size)
-    return items.drop(offset) + items.take(offset)
+    val rotated = items.drop(offset) + items.take(offset)
+    return rotated
 }
+
+private const val ShelfSlots = 3
+private val ShelfCardHeight = 136.dp
+
+private fun shelfPeekHeight(bottomInset: Dp): Dp =
+    14.dp + 48.dp + 20.dp + ShelfCardHeight + 74.dp + bottomInset
 
 private fun refreshLabel(now: LocalDateTime): String {
     val midnight = now.toLocalDate().plusDays(1).atStartOfDay()
@@ -967,108 +1161,6 @@ private fun refreshLabel(now: LocalDateTime): String {
     val minutes = (total % 3600) / 60
     val seconds = total % 60
     return "%d:%02d:%02d".format(hours, minutes, seconds)
-}
-
-private fun shopSky(themeId: String?, night: Boolean): Color = when {
-    night && themeId == "theme_blossom" -> Color(0xFF3E6A78)
-    night && themeId == "theme_dusk" -> Color(0xFF243044)
-    night && themeId == "theme_rain" -> Color(0xFF35586A)
-    night -> ShopSkyNight
-    themeId == "theme_blossom" -> Color(0xFF6ED0E8)
-    themeId == "theme_dusk" -> Color(0xFF6AA0D8)
-    themeId == "theme_rain" -> Color(0xFF8EC4D4)
-    else -> ShopSky
-}
-
-private fun DrawScope.drawCloseMark() {
-    val color = Color(0xFF2A2A2A)
-    val inset = size.minDimension * 0.18f
-    drawLine(
-        color,
-        Offset(inset, inset),
-        Offset(size.width - inset, size.height - inset),
-        strokeWidth = size.minDimension * 0.14f,
-        cap = StrokeCap.Round,
-    )
-    drawLine(
-        color,
-        Offset(size.width - inset, inset),
-        Offset(inset, size.height - inset),
-        strokeWidth = size.minDimension * 0.14f,
-        cap = StrokeCap.Round,
-    )
-}
-
-private fun DrawScope.drawCatalogMark() {
-    drawRoundRect(
-        color = Color.White,
-        topLeft = Offset(size.width * 0.16f, size.height * 0.18f),
-        size = Size(size.width * 0.68f, size.height * 0.64f),
-        cornerRadius = CornerRadius(size.width * 0.08f, size.width * 0.08f),
-        style = Stroke(width = size.minDimension * 0.08f),
-    )
-    drawLine(
-        Color.White,
-        Offset(size.width * 0.5f, size.height * 0.22f),
-        Offset(size.width * 0.5f, size.height * 0.78f),
-        strokeWidth = size.minDimension * 0.06f,
-        cap = StrokeCap.Round,
-    )
-}
-
-private fun DrawScope.drawOwnedMark() {
-    drawRoundRect(
-        color = Color.White,
-        topLeft = Offset(size.width * 0.28f, size.height * 0.14f),
-        size = Size(size.width * 0.44f, size.height * 0.16f),
-        cornerRadius = CornerRadius(size.width * 0.08f, size.width * 0.08f),
-    )
-    drawRoundRect(
-        color = Color.White,
-        topLeft = Offset(size.width * 0.22f, size.height * 0.32f),
-        size = Size(size.width * 0.56f, size.height * 0.5f),
-        cornerRadius = CornerRadius(size.width * 0.16f, size.width * 0.16f),
-        style = Stroke(width = size.minDimension * 0.08f),
-    )
-    drawCircle(HoneyGold, size.minDimension * 0.08f, Offset(size.width * 0.5f, size.height * 0.56f))
-}
-
-private fun DrawScope.drawRefreshGlyph() {
-    val stroke = size.minDimension * 0.14f
-    val pad = stroke
-    val arcSize = Size(size.width - pad * 2, size.height - pad * 2)
-    val topLeft = Offset(pad, pad)
-    drawArc(
-        color = RefreshBlue,
-        startAngle = 40f,
-        sweepAngle = 280f,
-        useCenter = false,
-        topLeft = topLeft,
-        size = arcSize,
-        style = Stroke(width = stroke, cap = StrokeCap.Round),
-    )
-    val radius = arcSize.minDimension / 2f
-    val center = topLeft + Offset(radius, radius)
-    val angle = Math.toRadians(40.0)
-    val tip = center + Offset((cos(angle) * radius).toFloat(), (sin(angle) * radius).toFloat())
-    val tx = -sin(angle).toFloat()
-    val ty = cos(angle).toFloat()
-    val nx = cos(angle).toFloat()
-    val ny = sin(angle).toFloat()
-    val wing = radius * 0.55f
-    val path = Path().apply {
-        moveTo(tip.x, tip.y)
-        lineTo(
-            tip.x - tx * wing + nx * wing * 0.7f,
-            tip.y - ty * wing + ny * wing * 0.7f,
-        )
-        lineTo(
-            tip.x - tx * wing - nx * wing * 0.15f,
-            tip.y - ty * wing - ny * wing * 0.15f,
-        )
-        close()
-    }
-    drawPath(path, RefreshBlue)
 }
 
 private fun DrawScope.drawSparkles(phase: Float) {
@@ -1084,263 +1176,8 @@ private fun DrawScope.drawSparkles(phase: Float) {
     }
 }
 
-private fun DrawScope.drawShelfGlyph(shelf: ShopShelf) {
-    val white = Color.White
-    when (shelf) {
-        ShopShelf.Furniture -> {
-            drawRoundRect(
-                white,
-                Offset(size.width * 0.22f, size.height * 0.1f),
-                Size(size.width * 0.56f, size.height * 0.12f),
-                CornerRadius(size.width * 0.06f, size.width * 0.06f),
-            )
-            drawRoundRect(
-                white,
-                Offset(size.width * 0.3f, size.height * 0.2f),
-                Size(size.width * 0.1f, size.height * 0.22f),
-                CornerRadius(size.width * 0.04f, size.width * 0.04f),
-            )
-            drawRoundRect(
-                white,
-                Offset(size.width * 0.14f, size.height * 0.4f),
-                Size(size.width * 0.72f, size.height * 0.16f),
-                CornerRadius(size.width * 0.06f, size.width * 0.06f),
-            )
-            drawRoundRect(
-                white,
-                Offset(size.width * 0.22f, size.height * 0.56f),
-                Size(size.width * 0.1f, size.height * 0.28f),
-                CornerRadius(size.width * 0.04f, size.width * 0.04f),
-            )
-            drawRoundRect(
-                white,
-                Offset(size.width * 0.68f, size.height * 0.56f),
-                Size(size.width * 0.1f, size.height * 0.28f),
-                CornerRadius(size.width * 0.04f, size.width * 0.04f),
-            )
-        }
-        ShopShelf.Wallpaper -> {
-            drawRoundRect(
-                white,
-                Offset(size.width * 0.16f, size.height * 0.12f),
-                Size(size.width * 0.68f, size.height * 0.76f),
-                CornerRadius(size.width * 0.08f, size.width * 0.08f),
-                style = Stroke(width = size.minDimension * 0.08f),
-            )
-            drawLine(
-                white,
-                Offset(size.width * 0.16f, size.height * 0.38f),
-                Offset(size.width * 0.84f, size.height * 0.38f),
-                strokeWidth = size.minDimension * 0.06f,
-            )
-            drawCircle(white, size.minDimension * 0.07f, Offset(size.width * 0.34f, size.height * 0.58f))
-            drawCircle(white, size.minDimension * 0.07f, Offset(size.width * 0.5f, size.height * 0.7f))
-            drawCircle(white, size.minDimension * 0.07f, Offset(size.width * 0.66f, size.height * 0.58f))
-        }
-        ShopShelf.Flooring -> {
-            val tile = size.width * 0.32f
-            val gap = size.width * 0.06f
-            val startX = (size.width - tile * 2 - gap) / 2f
-            val startY = (size.height - tile * 2 - gap) / 2f
-            listOf(
-                Offset(startX, startY),
-                Offset(startX + tile + gap, startY),
-                Offset(startX, startY + tile + gap),
-                Offset(startX + tile + gap, startY + tile + gap),
-            ).forEach { origin ->
-                drawRoundRect(
-                    white,
-                    origin,
-                    Size(tile, tile),
-                    CornerRadius(size.width * 0.06f, size.width * 0.06f),
-                )
-            }
-        }
-        ShopShelf.Travel -> Unit
-    }
-}
-
-private fun DrawScope.drawShelfItem(id: String) {
-    val c = center
-    val unit = size.minDimension
-    when (id) {
-        "outfit_flower" -> {
-            drawCircle(Sage, unit * 0.09f, c + Offset(-unit * 0.1f, unit * 0.16f))
-            drawCircle(SageDeep, unit * 0.09f, c + Offset(unit * 0.1f, unit * 0.16f))
-            drawCircle(Blush, unit * 0.16f, c + Offset(-unit * 0.22f, unit * 0.02f))
-            drawCircle(HoneyGold, unit * 0.18f, c + Offset(0f, -unit * 0.08f))
-            drawCircle(Sky, unit * 0.16f, c + Offset(unit * 0.22f, unit * 0.02f))
-            drawCircle(Color.White, unit * 0.06f, c + Offset(0f, -unit * 0.08f))
-        }
-        "outfit_scarf" -> {
-            drawRoundRect(
-                Amber,
-                Offset(c.x - unit * 0.34f, c.y - unit * 0.08f),
-                Size(unit * 0.68f, unit * 0.22f),
-                CornerRadius(unit * 0.1f, unit * 0.1f),
-            )
-            drawRoundRect(
-                DeepAmber,
-                Offset(c.x + unit * 0.08f, c.y + unit * 0.06f),
-                Size(unit * 0.16f, unit * 0.32f),
-                CornerRadius(unit * 0.08f, unit * 0.08f),
-            )
-            drawCircle(HoneyGold, unit * 0.05f, Offset(c.x + unit * 0.16f, c.y + unit * 0.34f))
-        }
-        "outfit_bow" -> {
-            drawCircle(Sage, unit * 0.2f, c + Offset(-unit * 0.18f, -unit * 0.02f))
-            drawCircle(SageDeep, unit * 0.2f, c + Offset(unit * 0.18f, -unit * 0.02f))
-            drawCircle(HoneyGold, unit * 0.09f, c + Offset(0f, -unit * 0.02f))
-            drawRoundRect(
-                Sage,
-                Offset(c.x - unit * 0.1f, c.y + unit * 0.06f),
-                Size(unit * 0.09f, unit * 0.24f),
-                CornerRadius(unit * 0.04f, unit * 0.04f),
-            )
-            drawRoundRect(
-                SageDeep,
-                Offset(c.x + unit * 0.02f, c.y + unit * 0.06f),
-                Size(unit * 0.09f, unit * 0.24f),
-                CornerRadius(unit * 0.04f, unit * 0.04f),
-            )
-        }
-        "theme_blossom" -> {
-            drawCircle(Sage.copy(alpha = 0.9f), unit * 0.32f, c + Offset(-unit * 0.1f, unit * 0.26f))
-            drawCircle(SageDeep.copy(alpha = 0.85f), unit * 0.26f, c + Offset(unit * 0.22f, unit * 0.3f))
-            drawCircle(Blush, unit * 0.07f, c + Offset(-unit * 0.16f, -unit * 0.02f))
-            drawCircle(HoneyGold, unit * 0.06f, c + Offset(unit * 0.02f, -unit * 0.14f))
-            drawCircle(SkyDeep, unit * 0.05f, c + Offset(unit * 0.18f, unit * 0.02f))
-        }
-        "theme_dusk" -> {
-            drawCircle(Color(0xFF3A3128), unit * 0.28f, c + Offset(unit * 0.04f, 0f))
-            drawCircle(Color(0xFFFFF6E8), unit * 0.22f, c + Offset(unit * 0.18f, -unit * 0.06f))
-            drawCircle(HoneyGold, unit * 0.035f, c + Offset(-unit * 0.24f, -unit * 0.16f))
-            drawCircle(HoneyGold, unit * 0.02f, c + Offset(-unit * 0.28f, unit * 0.08f))
-            drawCircle(HoneyGold, unit * 0.025f, c + Offset(-unit * 0.1f, unit * 0.2f))
-        }
-        "theme_rain" -> {
-            drawCircle(Sky, unit * 0.22f, c + Offset(-unit * 0.1f, -unit * 0.1f))
-            drawCircle(SkyDeep.copy(alpha = 0.75f), unit * 0.16f, c + Offset(unit * 0.12f, -unit * 0.02f))
-            drawCircle(Color.White.copy(alpha = 0.85f), unit * 0.07f, c + Offset(-unit * 0.16f, -unit * 0.14f))
-            listOf(-0.18f to 0.2f, 0f to 0.24f, 0.16f to 0.16f).forEach { (x, y) ->
-                drawCircle(SkyDeep, unit * 0.045f, c + Offset(unit * x, unit * y))
-            }
-        }
-        "decor_lantern" -> {
-            drawRoundRect(
-                HiveWoodDeep,
-                Offset(c.x - unit * 0.12f, c.y - unit * 0.32f),
-                Size(unit * 0.24f, unit * 0.08f),
-                CornerRadius(unit * 0.03f, unit * 0.03f),
-            )
-            drawRoundRect(
-                HoneyGold,
-                Offset(c.x - unit * 0.16f, c.y - unit * 0.22f),
-                Size(unit * 0.32f, unit * 0.36f),
-                CornerRadius(unit * 0.08f, unit * 0.08f),
-            )
-            drawRoundRect(
-                Amber,
-                Offset(c.x - unit * 0.07f, c.y - unit * 0.12f),
-                Size(unit * 0.14f, unit * 0.18f),
-                CornerRadius(unit * 0.03f, unit * 0.03f),
-            )
-            drawCircle(HiveWoodDeep, unit * 0.04f, c + Offset(0f, unit * 0.2f))
-        }
-        "decor_mushroom" -> {
-            drawCircle(BlushDeep, unit * 0.26f, c + Offset(0f, -unit * 0.08f))
-            drawCircle(Color.White, unit * 0.05f, c + Offset(-unit * 0.08f, -unit * 0.12f))
-            drawCircle(Color.White, unit * 0.035f, c + Offset(unit * 0.1f, -unit * 0.02f))
-            drawRoundRect(
-                CreamDeep,
-                Offset(c.x - unit * 0.08f, c.y),
-                Size(unit * 0.16f, unit * 0.28f),
-                CornerRadius(unit * 0.06f, unit * 0.06f),
-            )
-        }
-        "wall_honeycomb" -> {
-            drawRoundRect(
-                HiveWall,
-                Offset(c.x - unit * 0.34f, c.y - unit * 0.28f),
-                Size(unit * 0.68f, unit * 0.56f),
-                CornerRadius(unit * 0.08f, unit * 0.08f),
-            )
-            listOf(-0.16f to -0.08f, 0.02f to -0.08f, -0.07f to 0.08f, 0.11f to 0.08f).forEach { (x, y) ->
-                drawCircle(HoneyGold, unit * 0.09f, c + Offset(unit * x, unit * y))
-            }
-        }
-        "wall_blossom" -> {
-            drawRoundRect(
-                Color(0xFFFFE8D6),
-                Offset(c.x - unit * 0.34f, c.y - unit * 0.28f),
-                Size(unit * 0.68f, unit * 0.56f),
-                CornerRadius(unit * 0.08f, unit * 0.08f),
-            )
-            drawCircle(Blush, unit * 0.1f, c + Offset(-unit * 0.14f, -unit * 0.08f))
-            drawCircle(BlushDeep, unit * 0.08f, c + Offset(unit * 0.12f, 0f))
-            drawCircle(HoneyGold, unit * 0.07f, c + Offset(-unit * 0.02f, unit * 0.12f))
-        }
-        "wall_sage" -> {
-            drawRoundRect(
-                Sage.copy(alpha = 0.55f),
-                Offset(c.x - unit * 0.34f, c.y - unit * 0.28f),
-                Size(unit * 0.68f, unit * 0.56f),
-                CornerRadius(unit * 0.08f, unit * 0.08f),
-            )
-            listOf(-0.18f, 0f, 0.18f).forEach { x ->
-                drawRoundRect(
-                    SageDeep,
-                    Offset(c.x + unit * x - unit * 0.05f, c.y - unit * 0.24f),
-                    Size(unit * 0.1f, unit * 0.48f),
-                    CornerRadius(unit * 0.04f, unit * 0.04f),
-                )
-            }
-        }
-        "floor_wood" -> {
-            listOf(-0.18f, 0f, 0.18f).forEachIndexed { index, y ->
-                drawRoundRect(
-                    if (index == 1) HiveWoodDeep else HiveWood,
-                    Offset(c.x - unit * 0.32f, c.y + unit * y - unit * 0.08f),
-                    Size(unit * 0.64f, unit * 0.14f),
-                    CornerRadius(unit * 0.04f, unit * 0.04f),
-                )
-            }
-        }
-        "floor_honey" -> {
-            drawRoundRect(
-                HiveFloor,
-                Offset(c.x - unit * 0.32f, c.y - unit * 0.24f),
-                Size(unit * 0.64f, unit * 0.48f),
-                CornerRadius(unit * 0.08f, unit * 0.08f),
-            )
-            drawRoundRect(
-                HiveFloorDeep,
-                Offset(c.x - unit * 0.28f, c.y - unit * 0.2f),
-                Size(unit * 0.28f, unit * 0.2f),
-                CornerRadius(unit * 0.04f, unit * 0.04f),
-            )
-            drawRoundRect(
-                HoneyGold,
-                Offset(c.x + unit * 0.02f, c.y),
-                Size(unit * 0.26f, unit * 0.2f),
-                CornerRadius(unit * 0.04f, unit * 0.04f),
-            )
-        }
-        "floor_moss" -> {
-            drawRoundRect(
-                Sage,
-                Offset(c.x - unit * 0.32f, c.y - unit * 0.24f),
-                Size(unit * 0.64f, unit * 0.48f),
-                CornerRadius(unit * 0.08f, unit * 0.08f),
-            )
-            drawRoundRect(
-                SageDeep,
-                Offset(c.x - unit * 0.28f, c.y - unit * 0.08f),
-                Size(unit * 0.56f, unit * 0.12f),
-                CornerRadius(unit * 0.04f, unit * 0.04f),
-            )
-            drawCircle(HoneyGold, unit * 0.05f, c + Offset(unit * 0.16f, -unit * 0.12f))
-        }
-        else -> drawCircle(HoneyGold, unit * 0.2f, c)
-    }
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

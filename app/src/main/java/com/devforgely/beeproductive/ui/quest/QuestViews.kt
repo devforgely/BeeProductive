@@ -61,7 +61,6 @@ import com.devforgely.beeproductive.core.components.SoftCard
 import com.devforgely.beeproductive.core.theme.CombLine
 import com.devforgely.beeproductive.core.theme.Cream
 import com.devforgely.beeproductive.core.theme.HiveInk
-import com.devforgely.beeproductive.core.theme.isDuskTheme
 import com.devforgely.beeproductive.core.theme.HoneyGold
 import com.devforgely.beeproductive.core.theme.Ink
 import com.devforgely.beeproductive.core.theme.InkSoft
@@ -189,7 +188,7 @@ fun QuestDetailView(
                 Text(
                     text = area.label,
                     modifier = Modifier.padding(start = 12.dp),
-                    color = if (isDuskTheme()) Color.White else HiveInk,
+                    color = HiveInk,
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.headlineSmall,
                 )

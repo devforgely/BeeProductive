@@ -15,7 +15,7 @@ val RubikFontFamily = FontFamily(
     Font(R.font.rubik_extrabold, FontWeight.W800),
 )
 
-val BeeTypography = run {
+val AppTypography = run {
     val base = Typography()
     base.copy(
         displayLarge = base.displayLarge.copy(fontFamily = RubikFontFamily),

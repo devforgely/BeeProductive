@@ -36,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -54,7 +53,6 @@ import com.devforgely.beeproductive.core.components.SolidButton
 import com.devforgely.beeproductive.core.theme.Ink
 import com.devforgely.beeproductive.core.theme.InkSoft
 import com.devforgely.beeproductive.core.theme.RubikFontFamily
-import com.devforgely.beeproductive.core.theme.SupporterPurple
 import com.devforgely.beeproductive.core.theme.SupporterPurpleDeep
 import com.devforgely.beeproductive.data.repository.BillingEvent
 import com.devforgely.beeproductive.domain.model.OfferLoad
@@ -88,15 +86,7 @@ fun SupporterView(
             }
         }
     }
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF9585E8), SupporterPurple, Color(0xFF5E52C4)),
-                ),
-            ),
-    ) {
+    Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()

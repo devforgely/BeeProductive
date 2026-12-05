@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -19,7 +18,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
-private val GardenScheme = lightColorScheme(
+private val HiveScheme = lightColorScheme(
     primary = Amber,
     onPrimary = Ink,
     primaryContainer = HoneyGold,
@@ -42,29 +41,7 @@ private val GardenScheme = lightColorScheme(
     onError = Cream,
 )
 
-private val DuskScheme = darkColorScheme(
-    primary = HoneyGold,
-    onPrimary = DuskBackground,
-    primaryContainer = DeepAmber,
-    onPrimaryContainer = DuskInk,
-    secondary = Sage,
-    onSecondary = DuskBackground,
-    secondaryContainer = SageDeep,
-    onSecondaryContainer = DuskInk,
-    tertiary = Sky,
-    onTertiary = DuskBackground,
-    background = DuskBackground,
-    onBackground = DuskInk,
-    surface = DuskSurface,
-    onSurface = DuskInk,
-    surfaceVariant = Color(0xFF3A3128),
-    onSurfaceVariant = CreamDeep,
-    outline = DeepAmber,
-    error = Blush,
-    onError = DuskBackground,
-)
-
-private val BeeShapes = Shapes(
+private val AppShapes = Shapes(
     small = RoundedCornerShape(14.dp),
     medium = RoundedCornerShape(22.dp),
     large = RoundedCornerShape(28.dp),
@@ -73,7 +50,6 @@ private val BeeShapes = Shapes(
 
 @Composable
 fun BeeProductiveTheme(
-    dusk: Boolean,
     content: @Composable () -> Unit,
 ) {
     val view = LocalView.current
@@ -81,15 +57,15 @@ fun BeeProductiveTheme(
         SideEffect {
             val window = view.context.findActivity()?.window ?: return@SideEffect
             WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = !dusk
-                isAppearanceLightNavigationBars = !dusk
+                isAppearanceLightStatusBars = true
+                isAppearanceLightNavigationBars = true
             }
         }
     }
     MaterialTheme(
-        colorScheme = if (dusk) DuskScheme else GardenScheme,
-        typography = BeeTypography,
-        shapes = BeeShapes,
+        colorScheme = HiveScheme,
+        typography = AppTypography,
+        shapes = AppShapes,
         content = content,
     )
 }
@@ -99,18 +75,14 @@ fun HiveBackdrop(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val night = isDuskTheme()
     Box(
         modifier
             .fillMaxSize()
-            .background(if (night) DuskBackground else HiveFloor),
+            .background(HiveFloor),
     ) {
         content()
     }
 }
-
-@Composable
-fun isDuskTheme(): Boolean = MaterialTheme.colorScheme.background == DuskBackground
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this

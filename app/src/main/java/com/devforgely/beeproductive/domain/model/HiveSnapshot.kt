@@ -6,11 +6,23 @@ data class BeeProfile(
     val name: String,
     val personality: BeePersonality,
     val outfitId: String?,
-    val decorationId: String?,
-    val themeId: String?,
     val wallpaperId: String? = null,
     val flooringId: String? = null,
-)
+    val bedId: String? = null,
+    val doorId: String? = null,
+    val windowId: String? = null,
+    val lightId: String? = null,
+) {
+    fun equippedIds(): Set<String> = setOfNotNull(
+        outfitId,
+        wallpaperId,
+        flooringId,
+        bedId,
+        doorId,
+        windowId,
+        lightId,
+    )
+}
 
 data class CycleView(
     val id: Long,

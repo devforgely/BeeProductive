@@ -6,18 +6,17 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -30,22 +29,24 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.devforgely.beeproductive.R
 import com.devforgely.beeproductive.core.theme.Amber
 import com.devforgely.beeproductive.core.theme.CombLine
+import com.devforgely.beeproductive.core.theme.HiveInk
 import com.devforgely.beeproductive.core.theme.WaxShadow
+import java.text.NumberFormat
 
 @Composable
 fun PaperPage(
     modifier: Modifier = Modifier,
-    background: Color = Color.Transparent,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
         modifier
             .fillMaxSize()
-            .background(background)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -65,24 +66,46 @@ fun HiveBackButton(onBack: () -> Unit) {
 }
 
 @Composable
-fun HoneyBalanceChip(amount: Int) {
-    Row(
-        Modifier
-            .clip(CircleShape)
-            .background(Color.White)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+fun HoneyBalanceChip(amount: Int, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(topEnd = 13.dp, bottomEnd = 13.dp)
+    BoxWithConstraints(
+        modifier
+            .height(42.dp)
+            .widthIn(max = 130.dp),
     ) {
+        val textMax = if (constraints.hasBoundedWidth) {
+            (maxWidth - 60.dp).coerceAtLeast(24.dp)
+        } else {
+            Dp.Unspecified
+        }
+        Row(
+            Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 16.dp)
+                .shadow(6.dp, shape, ambientColor = Color(0x14000000), spotColor = Color(0x1A000000))
+                .height(26.dp)
+                .clip(shape)
+                .background(Color.White)
+                .padding(start = 30.dp, end = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = NumberFormat.getIntegerInstance().format(amount),
+                modifier = Modifier.widthIn(max = textMax),
+                color = HiveInk,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
+            )
+        }
         Image(
             painter = painterResource(R.drawable.honey),
             contentDescription = null,
-            modifier = Modifier.size(22.dp),
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = amount.toString(),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .size(42.dp),
         )
     }
 }
