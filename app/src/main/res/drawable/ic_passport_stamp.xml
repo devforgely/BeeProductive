@@ -3,20 +3,67 @@
     android:height="128dp"
     android:viewportWidth="128"
     android:viewportHeight="128">
+
+    <!-- Outer hexagonal seal -->
     <path
-        android:pathData="M64,16a48,48 0 1,1 0,96a48,48 0 1,1 0,-96z"
+        android:pathData="M64,13 L108.17,38.5 L108.17,89.5 L64,115 L19.83,89.5 L19.83,38.5 Z"
         android:fillColor="#00000000"
         android:strokeWidth="4"
-        android:strokeColor="#6A3E10" />
+        android:strokeColor="#6A3E10"
+        android:strokeLineJoin="round" />
+
+    <!-- Inner hexagonal seal -->
     <path
-        android:pathData="M64,30a34,34 0 1,1 0,68a34,34 0 1,1 0,-68z"
+        android:pathData="M64,25 L97.77,44.5 L97.77,83.5 L64,103 L30.23,83.5 L30.23,44.5 Z"
         android:fillColor="#00000000"
-        android:strokeWidth="2.5"
-        android:strokeColor="#6A3E10" />
+        android:strokeWidth="2.4"
+        android:strokeColor="#6A3E10"
+        android:strokeLineJoin="round" />
+
+    <!-- Vertex ticks -->
     <path
-        android:pathData="M64,22L64,28M93,35L89,39M106,64L100,64M93,93L89,89M64,106L64,100M35,93L39,89M22,64L28,64M35,35L39,39"
+        android:pathData="M64,13 L64,5.5 M108.17,38.5 L114.66,34.75 M108.17,89.5 L114.66,93.25 M64,115 L64,122.5 M19.83,89.5 L13.34,93.25 M19.83,38.5 L13.34,34.75"
         android:fillColor="#00000000"
-        android:strokeWidth="3"
+        android:strokeWidth="3.2"
         android:strokeColor="#6A3E10"
         android:strokeLineCap="round" />
+
+    <!-- Main crown body with 3 circular cutouts -->
+    <path
+        android:fillColor="#6A3E10"
+        android:fillType="evenOdd"
+        android:pathData="M47,77 L42,60 L52,68 L64,51 L76,68 L86,60 L81,77 Z M64,72.5 m-2.2,0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0 M52.5,73 m-1.6,0 a1.6,1.6 0 1,0 3.2,0 a1.6,1.6 0 1,0 -3.2,0 M75.5,73 m-1.6,0 a1.6,1.6 0 1,0 3.2,0 a1.6,1.6 0 1,0 -3.2,0" />
+
+    <!-- Main peak finials -->
+    <path
+        android:fillColor="#6A3E10"
+        android:pathData="M64,49.5 m-3.2,0 a3.2,3.2 0 1,1 6.4,0 a3.2,3.2 0 1,1 -6.4,0" />
+    <path
+        android:fillColor="#6A3E10"
+        android:pathData="M41.5,58.5 m-2.6,0 a2.6,2.6 0 1,1 5.2,0 a2.6,2.6 0 1,1 -5.2,0" />
+    <path
+        android:fillColor="#6A3E10"
+        android:pathData="M86.5,58.5 m-2.6,0 a2.6,2.6 0 1,1 5.2,0 a2.6,2.6 0 1,1 -5.2,0" />
+
+    <!-- Left inner floating spire -->
+    <path
+        android:fillColor="#6A3E10"
+        android:pathData="M51,57.5 L53,57.5 L54.5,62 L52.5,65.5 L49.5,63.5 Z" />
+    <path
+        android:fillColor="#6A3E10"
+        android:pathData="M52,56 m-2.1,0 a2.1,2.1 0 1,1 4.2,0 a2.1,2.1 0 1,1 -4.2,0" />
+
+    <!-- Right inner floating spire -->
+    <path
+        android:fillColor="#6A3E10"
+        android:pathData="M75,57.5 L77,57.5 L78.5,63.5 L75.5,65.5 L73.5,62 Z" />
+    <path
+        android:fillColor="#6A3E10"
+        android:pathData="M76,56 m-2.1,0 a2.1,2.1 0 1,1 4.2,0 a2.1,2.1 0 1,1 -4.2,0" />
+
+    <!-- Crown base bar -->
+    <path
+        android:fillColor="#6A3E10"
+        android:pathData="M48.5,79.5 L79.5,79.5 A1.5,1.5 0 0,1 81,81 L81,82.5 A1.5,1.5 0 0,1 79.5,84 L48.5,84 A1.5,1.5 0 0,1 47,82.5 L47,81 A1.5,1.5 0 0,1 48.5,79.5 Z" />
+
 </vector>

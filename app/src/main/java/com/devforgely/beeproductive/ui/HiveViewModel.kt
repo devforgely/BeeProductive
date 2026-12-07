@@ -60,6 +60,8 @@ class HiveViewModel @Inject constructor(
 
     fun buy(id: String, onResult: (ShopOutcome) -> Unit) = launch { onResult(repository.buy(id)) }
 
+    fun sell(id: String, onResult: (ShopOutcome) -> Unit) = launch { onResult(repository.sell(id)) }
+
     fun setMorning(enabled: Boolean) = launch {
         preferences.setMorningNotes(enabled)
         notifications.applySchedule()

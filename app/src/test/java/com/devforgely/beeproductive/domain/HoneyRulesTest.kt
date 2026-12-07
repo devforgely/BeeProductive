@@ -46,6 +46,13 @@ class HoneyRulesTest {
     }
 
     @Test
+    fun resaleReturnsHalfAndDropsTheOddDrop() {
+        assertEquals(20, HoneyRules.resaleHoney(40))
+        assertEquals(22, HoneyRules.resaleHoney(45))
+        assertEquals(0, HoneyRules.resaleHoney(0))
+    }
+
+    @Test
     fun aFinishedGoalFillsOneCell() {
         assertEquals(1, HoneyRules.cellsForHoney(HoneyRules.HABIT_HONEY))
     }

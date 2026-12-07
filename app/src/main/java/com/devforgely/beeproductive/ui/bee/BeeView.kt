@@ -21,9 +21,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -66,52 +68,50 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.devforgely.beeproductive.R
-import com.devforgely.beeproductive.core.components.SoftCard
-import com.devforgely.beeproductive.core.theme.Amber
-import com.devforgely.beeproductive.core.theme.CombLine
 import com.devforgely.beeproductive.core.theme.Cream
+import com.devforgely.beeproductive.core.theme.CreamDeep
 import com.devforgely.beeproductive.core.theme.HiveInk
-import com.devforgely.beeproductive.core.theme.Ink
 import com.devforgely.beeproductive.core.theme.InkSoft
 import com.devforgely.beeproductive.core.theme.WaxShadow
 import com.devforgely.beeproductive.domain.model.BeePersonality
 import com.devforgely.beeproductive.domain.model.Cosmetic
 import com.devforgely.beeproductive.domain.model.CosmeticCatalog
 import com.devforgely.beeproductive.domain.model.CosmeticKind
-import com.devforgely.beeproductive.domain.model.CycleStage
-import com.devforgely.beeproductive.domain.model.RepairOutcome
 import com.devforgely.beeproductive.ui.HiveViewModel
-import com.devforgely.beeproductive.ui.common.HoneyPillButton
 
 private val PassportPaper = Cream
-private val PassportLabel = Color(0xFFC6A27A)
-private val PassportTab = Color(0xFFE0B56E)
-private val PassportTabDeep = Color(0xFFC99655)
+private val DescriptionInk = Color(0xFFC6A27A)
+private val PassportTab = Color(0xFF8C6239)
+private val PassportTabDeep = Color(0xFF6A3E10)
 private val PassportHeart = Color(0xFFE2556A)
 private val PassportWindow = Color(0xFFF6E4C0)
 private val CardShape = RoundedCornerShape(32.dp)
-private val ShelfShape = RoundedCornerShape(26.dp)
+private val TrayShape = RoundedCornerShape(28.dp)
+private val TileShape = RoundedCornerShape(20.dp)
 
 private enum class PassportPage { About, Personality }
 
 @Composable
-fun BeeView(viewModel: HiveViewModel = hiltViewModel()) {
+fun BeeView(
+    onCalendar: () -> Unit = {},
+    viewModel: HiveViewModel = hiltViewModel(),
+) {
     val snapshot by viewModel.snapshot.collectAsState()
     val prefs by viewModel.prefs.collectAsState()
     val bee = snapshot.bee
     val beeName = bee?.name ?: "Your bee"
-    val days = snapshot.cycle?.dayIndex ?: 0
+    val forages = snapshot.forages.size
+    val daysInHive = snapshot.daysInHive
     val humanName = prefs.userName.trim()
     val human = humanName.ifBlank { "You" }
-    val owned = CosmeticCatalog.all.filter { it.id in snapshot.ownedIds }
-    val worn = bee?.equippedIds().orEmpty()
-    var mendNote by remember { mutableStateOf<String?>(null) }
+    val owned = CosmeticCatalog.starters + CosmeticCatalog.all.filter { it.id in snapshot.ownedIds }
+    val inUse = bee?.shownCosmeticIds().orEmpty()
     var page by remember { mutableStateOf(PassportPage.About) }
     Column(
         Modifier
@@ -123,7 +123,8 @@ fun BeeView(viewModel: HiveViewModel = hiltViewModel()) {
     ) {
         PassportCard(
             beeName = beeName,
-            subtitle = passportSubtitle(prefs.pronoun, days),
+            gender = passportGender(prefs.pronoun),
+            forage = forageLabel(forages),
             bond = bondLabel(snapshot.streak),
             showHeart = snapshot.streak >= 7,
             human = human,
@@ -132,34 +133,27 @@ fun BeeView(viewModel: HiveViewModel = hiltViewModel()) {
             energy = snapshot.energyShown,
             milestones = snapshot.milestones.size,
             page = page,
-            about = aboutCopy(beeName, humanName.ifBlank { "you" }, days, snapshot.cycle?.stage),
-            personality = personalityCopy(bee?.personality),
+            about = aboutCopy(beeName, humanName.ifBlank { "you" }, daysInHive),
+            personality = personalityCopy(beeName, bee?.personality),
             onPage = { page = it },
         )
         StreakCard(
             days = snapshot.streak,
+            longest = snapshot.longestStreak,
             canMend = snapshot.repairPlan != null,
             honeyCost = snapshot.repairPlan?.honey ?: 0,
-            note = mendNote,
-            onMend = {
-                viewModel.repair { outcome ->
-                    mendNote = when (outcome) {
-                        RepairOutcome.Repaired -> "Yesterday is mended."
-                        RepairOutcome.AlreadyUsed -> "This stage already used its mend."
-                        RepairOutcome.NothingToMend -> "Nothing is torn."
-                        RepairOutcome.NoCycle -> "There is no active hive to mend."
-                    }
-                }
-            },
+            onCalendar = onCalendar,
+            onMend = { viewModel.repair { } },
         )
-        CollectionBlock(beeName = beeName, owned = owned, worn = worn)
+        CollectionBlock(beeName = beeName, owned = owned, inUse = inUse)
     }
 }
 
 @Composable
 private fun PassportCard(
     beeName: String,
-    subtitle: String,
+    gender: String,
+    forage: String,
     bond: String,
     showHeart: Boolean,
     human: String,
@@ -203,8 +197,8 @@ private fun PassportCard(
                 progress = stamp,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 28.dp, end = 16.dp)
-                    .size(96.dp),
+                    .padding(top = 8.dp, end = 4.dp)
+                    .size(128.dp),
             )
             Column(
                 Modifier
@@ -235,11 +229,19 @@ private fun PassportCard(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        if (gender.isNotBlank()) {
+                            Text(
+                                text = gender,
+                                color = DescriptionInk,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
                         Text(
-                            text = subtitle,
-                            color = PassportLabel,
+                            text = forage,
+                            color = DescriptionInk,
                             style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(top = 2.dp),
+                            modifier = Modifier.padding(top = if (gender.isNotBlank()) 0.dp else 2.dp),
                         )
                     }
                 }
@@ -292,7 +294,7 @@ private fun PassportCard(
                 ) { selected ->
                     Text(
                         text = if (selected == PassportPage.About) about else personality,
-                        color = Ink,
+                        color = DescriptionInk,
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -341,7 +343,7 @@ private fun PassportRow(label: String, value: String, heart: Boolean = false) {
         Text(
             text = label.uppercase(),
             modifier = Modifier.weight(0.42f),
-            color = PassportLabel,
+            color = DescriptionInk,
             style = MaterialTheme.typography.labelMedium.copy(
                 letterSpacing = 0.8.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -402,16 +404,21 @@ private fun PassportPageButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(12.dp)
     val fill by animateColorAsState(
-        targetValue = if (selected) Color.White else Color.Transparent,
+        targetValue = if (selected) PassportTab else Color.Transparent,
         animationSpec = tween(180, easing = FastOutSlowInEasing),
         label = "passport-fill",
     )
     val line by animateColorAsState(
-        targetValue = if (selected) Color.Transparent else PassportLabel.copy(alpha = 0.85f),
+        targetValue = if (selected) PassportTabDeep else DescriptionInk.copy(alpha = 0.85f),
         animationSpec = tween(180, easing = FastOutSlowInEasing),
         label = "passport-line",
+    )
+    val ink by animateColorAsState(
+        targetValue = if (selected) PassportPaper else DescriptionInk,
+        animationSpec = tween(180, easing = FastOutSlowInEasing),
+        label = "passport-ink",
     )
     Box(
         modifier
@@ -424,7 +431,7 @@ private fun PassportPageButton(
     ) {
         Text(
             text = label.uppercase(),
-            color = if (selected) HiveInk else PassportLabel,
+            color = ink,
             style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 0.8.sp),
             fontWeight = FontWeight.Bold,
         )
@@ -434,63 +441,115 @@ private fun PassportPageButton(
 @Composable
 private fun StreakCard(
     days: Int,
+    longest: Int,
     canMend: Boolean,
     honeyCost: Int,
-    note: String?,
+    onCalendar: () -> Unit,
     onMend: () -> Unit,
 ) {
-    val title = when (days) {
-        0 -> "No streak yet"
-        1 -> "1 day streak"
-        else -> "$days day streak"
-    }
-    val subtitle = when {
-        canMend -> "Yesterday's streak stopped."
-        days == 0 -> "One finished day starts it."
-        else -> "The comb is still warm."
-    }
-    SoftCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Image(
-                painter = painterResource(
-                    if (days > 0 && !canMend) R.drawable.ic_streak_sun_checked else R.drawable.ic_streak_sun,
-                ),
-                contentDescription = null,
-                modifier = Modifier.size(52.dp),
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 8.dp,
+                shape = CardShape,
+                ambientColor = WaxShadow.copy(alpha = 0.12f),
+                spotColor = WaxShadow.copy(alpha = 0.18f),
             )
-            Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                Text(
-                    text = title,
-                    color = HiveInk,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.ExtraBold,
-                )
-                Text(
-                    text = subtitle,
-                    color = InkSoft,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(top = 2.dp),
+            .clip(CardShape)
+            .background(PassportPaper),
+    ) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_streak),
+                        contentDescription = null,
+                        modifier = Modifier.size(56.dp),
+                        contentScale = ContentScale.Fit,
+                    )
+                    Column(
+                        Modifier
+                            .padding(start = 2.dp)
+                            .offset(x = (-4).dp)
+                            .weight(1f),
+                        horizontalAlignment = Alignment.Start,
+                    ) {
+                        Row {
+                            Text(
+                                text = days.toString(),
+                                color = HiveInk,
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                modifier = Modifier.alignByBaseline(),
+                            )
+                            Text(
+                                text = " day streak",
+                                color = HiveInk,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                modifier = Modifier
+                                    .padding(start = 4.dp)
+                                    .alignByBaseline(),
+                            )
+                        }
+                        Text(
+                            text = "Longest: $longest days",
+                            color = DescriptionInk,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                if (canMend) {
+                    Column(
+                        Modifier
+                            .padding(start = 8.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(role = Role.Button, onClick = onMend)
+                            .semantics { contentDescription = "Mend streak for $honeyCost honey" },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.hammer),
+                            contentDescription = null,
+                            modifier = Modifier.size(64.dp),
+                        )
+                        Text(
+                            text = "Mend Streak",
+                            color = HiveInk,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                        Text(
+                            text = "$honeyCost honey",
+                            color = DescriptionInk,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+                Image(
+                    painter = painterResource(R.drawable.ic_chevron_right),
+                    contentDescription = "Calendar",
+                    modifier = Modifier
+                        .padding(start = 10.dp)
+                        .size(28.dp)
+                        .clickable(role = Role.Button, onClick = onCalendar),
                 )
             }
-        }
-        if (canMend) {
-            Spacer(Modifier.height(12.dp))
-            HoneyPillButton(text = "Mend streak · $honeyCost honey", onClick = onMend)
-        }
-        if (note != null) {
-            Text(
-                text = note,
-                color = Amber,
-                modifier = Modifier.padding(top = 8.dp),
-            )
         }
     }
 }
 
 @Composable
-private fun CollectionBlock(beeName: String, owned: List<Cosmetic>, worn: Set<String>) {
-    val titleInk = HiveInk
-    val hintInk = InkSoft
+private fun CollectionBlock(beeName: String, owned: List<Cosmetic>, inUse: Set<String>) {
     var openShelf by remember { mutableStateOf<String?>(null) }
     val shelves = remember(owned) { collectionShelves(owned) }
     val context = LocalContext.current
@@ -499,29 +558,44 @@ private fun CollectionBlock(beeName: String, owned: List<Cosmetic>, worn: Set<St
             .components { add(SvgDecoder.Factory()) }
             .build()
     }
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    val entrance = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        entrance.animateTo(1f, tween(durationMillis = 320, easing = FastOutSlowInEasing))
+    }
+    val progress = entrance.value
+    Column(
+        Modifier.graphicsLayer {
+            alpha = progress
+            translationY = (1f - progress) * 12.dp.toPx()
+        },
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
         Text(
             text = "$beeName's collection",
-            color = titleInk,
+            color = HiveInk,
             style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.ExtraBold,
         )
         if (shelves.isEmpty()) {
-            SoftCard {
-                Text("Nothing tucked away yet.", color = Ink, fontWeight = FontWeight.SemiBold)
+            CollectionTray {
                 Text(
-                    "Mr.Bramble's shop keeps a few sweet things for honey.",
+                    text = "Nothing tucked away yet.",
+                    color = HiveInk,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = "Mr.Bramble's shop keeps a few sweet things for honey.",
                     color = InkSoft,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 4.dp),
                 )
             }
         } else {
             shelves.forEach { shelf ->
                 CollectionShelf(
                     shelf = shelf,
-                    worn = worn,
+                    inUse = inUse,
                     imageLoader = imageLoader,
-                    titleInk = titleInk,
-                    hintInk = hintInk,
                     open = openShelf == shelf.id,
                     onInfo = {
                         openShelf = if (openShelf == shelf.id) null else shelf.id
@@ -533,41 +607,109 @@ private fun CollectionBlock(beeName: String, owned: List<Cosmetic>, worn: Set<St
 }
 
 @Composable
+private fun CollectionTray(
+    modifier: Modifier = Modifier,
+    binderTop: Dp = 14.dp,
+    content: @Composable () -> Unit,
+) {
+    Box(modifier.fillMaxWidth()) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .shadow(
+                    elevation = 8.dp,
+                    shape = TrayShape,
+                    ambientColor = WaxShadow.copy(alpha = 0.12f),
+                    spotColor = WaxShadow.copy(alpha = 0.18f),
+                )
+                .clip(TrayShape)
+                .background(PassportPaper)
+                .padding(start = 32.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
+        ) {
+            content()
+        }
+        BoxWithConstraints(
+            Modifier
+                .matchParentSize()
+                .padding(top = binderTop, bottom = 14.dp)
+                .clearAndSetSemantics {},
+        ) {
+            val band = 17.dp
+            val minGap = 48.dp
+            val count = ((maxHeight + minGap) / (band + minGap)).toInt().coerceIn(2, 5)
+            Column(
+                Modifier
+                    .fillMaxHeight()
+                    .offset(x = (-8).dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                repeat(count) { BinderRing() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BinderRing() {
+    val strip = RoundedCornerShape(percent = 50)
+    Box(Modifier.size(width = 29.dp, height = 17.dp)) {
+        Box(
+            Modifier
+                .align(Alignment.CenterEnd)
+                .size(16.dp)
+                .clip(CircleShape)
+                .background(HiveInk),
+        )
+        Column(
+            Modifier
+                .align(Alignment.CenterStart)
+                .width(21.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            MetalStrip(Modifier.fillMaxWidth().height(4.dp), strip)
+            MetalStrip(Modifier.fillMaxWidth().height(4.dp), strip)
+        }
+    }
+}
+
+@Composable
+private fun MetalStrip(modifier: Modifier, shape: RoundedCornerShape) {
+    Box(modifier.clip(shape)) {
+        Box(Modifier.matchParentSize().background(Color(0xFF9AA0A8)))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.7f)
+                .background(Color(0xFFC8CED6)),
+        )
+    }
+}
+
+@Composable
 private fun CollectionShelf(
     shelf: Shelf,
-    worn: Set<String>,
+    inUse: Set<String>,
     imageLoader: ImageLoader,
-    titleInk: Color,
-    hintInk: Color,
     open: Boolean,
     onInfo: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    CollectionTray(binderTop = 52.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = shelf.title,
-                color = titleInk,
+                color = HiveInk,
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.weight(1f),
             )
-            Box(
-                Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .border(1.5.dp, titleInk.copy(alpha = 0.35f), CircleShape)
-                    .clickable(role = Role.Button, onClick = onInfo)
-                    .semantics { contentDescription = "About ${shelf.title}" },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "i",
-                    color = titleInk,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.clearAndSetSemantics {},
-                )
-            }
+            Image(
+                painter = painterResource(R.drawable.ic_info_solid),
+                contentDescription = "About ${shelf.title}",
+                colorFilter = ColorFilter.tint(HiveInk),
+                modifier = Modifier
+                    .size(24.dp)
+                    .clickable(role = Role.Button, onClick = onInfo),
+            )
         }
         AnimatedVisibility(
             visible = open,
@@ -576,53 +718,83 @@ private fun CollectionShelf(
             exit = fadeOut(tween(120, easing = FastOutLinearInEasing)) +
                 shrinkVertically(tween(160, easing = FastOutLinearInEasing)),
         ) {
-            Text(text = shelf.hint, color = hintInk, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                text = shelf.hint,
+                color = DescriptionInk,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 8.dp),
+            )
         }
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        BoxWithConstraints(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 14.dp),
         ) {
-            items(shelf.items, key = { it.id }) { item ->
-                CollectionCard(
-                    item = item,
-                    wearing = item.id in worn,
-                    imageLoader = imageLoader,
-                )
+            val gap = 12.dp
+            val count = shelf.items.size
+            val tile = if (count > 3) {
+                (maxWidth - gap * 2) / 3.15f
+            } else {
+                (maxWidth - gap * 2 - 1.dp) / 3
+            }
+            if (count > 3) {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(gap),
+                ) {
+                    items(shelf.items, key = { it.id }) { item ->
+                        CollectionCard(
+                            item = item,
+                            inUse = item.id in inUse,
+                            imageLoader = imageLoader,
+                            tile = tile,
+                        )
+                    }
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    shelf.items.forEach { item ->
+                        CollectionCard(
+                            item = item,
+                            inUse = item.id in inUse,
+                            imageLoader = imageLoader,
+                            tile = tile,
+                        )
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun CollectionCard(item: Cosmetic, wearing: Boolean, imageLoader: ImageLoader) {
-    Column(
+private fun CollectionCard(
+    item: Cosmetic,
+    inUse: Boolean,
+    imageLoader: ImageLoader,
+    tile: Dp,
+) {
+    Box(
         Modifier
-            .width(124.dp)
-            .height(148.dp)
+            .padding(top = 2.dp, bottom = 6.dp)
+            .size(tile)
             .shadow(
                 elevation = 4.dp,
-                shape = ShelfShape,
-                ambientColor = WaxShadow.copy(alpha = 0.1f),
-                spotColor = WaxShadow.copy(alpha = 0.14f),
+                shape = TileShape,
+                ambientColor = WaxShadow.copy(alpha = 0.16f),
+                spotColor = WaxShadow.copy(alpha = 0.24f),
             )
-            .clip(ShelfShape)
-            .background(Color.White)
-            .border(
-                width = if (wearing) 2.dp else 1.dp,
-                color = if (wearing) Amber else CombLine.copy(alpha = 0.35f),
-                shape = ShelfShape,
-            )
-            .padding(horizontal = 10.dp, vertical = 12.dp)
-            .semantics {
-                contentDescription = if (wearing) "${item.name}, wearing" else item.name
+            .clip(TileShape)
+            .background(CreamDeep)
+            .then(if (inUse) Modifier.border(2.5.dp, HiveInk, TileShape) else Modifier)
+            .semantics(mergeDescendants = true) {
+                contentDescription = if (inUse) "${item.name}, in use" else item.name
             },
-        horizontalAlignment = Alignment.CenterHorizontally,
+        contentAlignment = Alignment.Center,
     ) {
-        val artwork = Modifier.weight(1f).fillMaxWidth()
         val assetPath = item.assetPath
-        if (assetPath.isNullOrBlank()) {
-            Spacer(artwork)
-        } else {
+        if (!assetPath.isNullOrBlank()) {
             val context = LocalContext.current
             AsyncImage(
                 model = ImageRequest.Builder(context)
@@ -630,20 +802,12 @@ private fun CollectionCard(item: Cosmetic, wearing: Boolean, imageLoader: ImageL
                     .build(),
                 contentDescription = null,
                 imageLoader = imageLoader,
-                modifier = artwork,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(14.dp),
                 contentScale = ContentScale.Fit,
             )
         }
-        Text(
-            text = item.name,
-            color = HiveInk,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 6.dp),
-        )
     }
 }
 
@@ -694,17 +858,16 @@ private fun collectionShelves(owned: List<Cosmetic>): List<Shelf> {
     }
 }
 
-private fun passportSubtitle(pronoun: String, days: Int): String {
-    val pretty = pronoun.split("/")
+private fun passportGender(pronoun: String): String =
+    pronoun.split("/")
         .map { it.trim() }
         .filter { it.isNotEmpty() }
         .joinToString("/") { it.replaceFirstChar { char -> char.uppercase() } }
-    val adventures = when (days) {
-        0 -> "New to the hive"
-        1 -> "1 Adventure"
-        else -> "$days Adventures"
-    }
-    return if (pretty.isBlank()) adventures else "$pretty · $adventures"
+
+private fun forageLabel(forages: Int): String = when (forages) {
+    0 -> "New to the hive"
+    1 -> "1st Forage"
+    else -> "$forages Forages"
 }
 
 private fun bondLabel(streak: Int): String = when {
@@ -731,15 +894,12 @@ private fun hiveMark(name: String): String {
     }
 }
 
-private fun aboutCopy(name: String, human: String, days: Int, stage: CycleStage?): String {
-    val season = stage?.let { " This season is ${it.label}." }.orEmpty()
-    val line = when (days) {
-        0 -> "$name just hatched and is keeping $human company."
-        1 -> "$name has been in the hive for a day, keeping $human company."
-        else -> "$name has been in the hive for $days days, keeping $human company."
-    }
-    return line + season
+private fun aboutCopy(name: String, human: String, days: Int): String = when (days) {
+    0 -> "$name just met $human."
+    1 -> "$name has been in the hive for a day, keeping $human company."
+    else -> "$name and $human have been companions for $days days."
 }
 
-private fun personalityCopy(personality: BeePersonality?): String =
-    personality?.let { "${it.label}. ${it.blurb}" } ?: "Still settling into the hive."
+private fun personalityCopy(name: String, personality: BeePersonality?): String =
+    personality?.let { "$name is ${it.label}. ${it.blurb}" }
+        ?: "$name is still settling into the hive."

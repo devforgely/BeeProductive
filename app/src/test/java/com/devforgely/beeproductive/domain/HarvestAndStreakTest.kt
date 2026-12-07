@@ -63,6 +63,13 @@ class HarvestAndStreakTest {
     }
 
     @Test
+    fun longestRunSkipsAGap() {
+        val start = LocalDate.of(2026, 3, 1)
+        val days = setOf(start, start.plusDays(1), start.plusDays(2), start.plusDays(5))
+        assertEquals(3, StreakCalculator.longest(days))
+    }
+
+    @Test
     fun repairIsUnavailableAfterItIsUsedThisStage() {
         val today = LocalDate.of(2026, 3, 2)
         assertNull(

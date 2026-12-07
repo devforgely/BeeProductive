@@ -9,6 +9,7 @@ object Routes {
     const val HIVE = "hive"
     const val SHOP = "shop"
     const val BEE = "bee"
+    const val CALENDAR = "calendar"
     const val FOCUS = "focus"
     const val CELEBRATION = "celebration/{honey}/{cells}"
     const val SETTINGS = "settings"

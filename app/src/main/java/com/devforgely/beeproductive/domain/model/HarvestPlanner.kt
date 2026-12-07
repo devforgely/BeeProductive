@@ -22,7 +22,7 @@ data class PlannedHarvest(
 
 object HarvestPlanner {
     fun plan(choice: HarvestChoice, cycle: CycleSnapshot): PlannedHarvest {
-        val jarTitle = cycle.northStar.ifBlank { "A sweet season" }
+        val jarTitle = cycle.northStar.ifBlank { "A sweet harvest" }
         return when (choice) {
             HarvestChoice.ARCHIVE -> PlannedHarvest(
                 closedStatus = CycleStatus.ARCHIVED,
@@ -37,7 +37,7 @@ object HarvestPlanner {
                 next = NextCyclePlan(
                     northStar = cycle.northStar,
                     lifeArea = cycle.lifeArea,
-                    themeNote = "Elevated from the last season.",
+                    themeNote = "Elevated from the last harvest.",
                     elevate = true,
                 ),
             )

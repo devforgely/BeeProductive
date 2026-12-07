@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -95,6 +96,7 @@ private val EnergyBarShape = RoundedCornerShape(50)
 fun HomeView(
     onSettings: () -> Unit,
     onFocus: () -> Unit,
+    onCalendar: () -> Unit,
     onCelebrate: (honey: Int, cells: Int) -> Unit,
     viewModel: HiveViewModel = hiltViewModel(),
 ) {
@@ -141,7 +143,7 @@ fun HomeView(
                 EnergyCard(
                     current = snapshot.energyShown,
                     cap = HoneyRules.ENERGY_CAP,
-                    forageNumber = snapshot.forages.size.coerceAtLeast(1),
+                    forageNumber = snapshot.forages.size + 1,
                 )
             }
             item(key = "collect-space") { Spacer(Modifier.height(22.dp)) }
@@ -158,6 +160,7 @@ fun HomeView(
                         draggingId = null
                     },
                     onAdd = { adding = true },
+                    onCalendar = onCalendar,
                 )
             }
             item(key = "goals-list") {
@@ -255,6 +258,7 @@ private fun GoalsHeader(
     expanded: Boolean,
     onToggle: () -> Unit,
     onAdd: () -> Unit,
+    onCalendar: () -> Unit,
 ) {
     val remainingLabel = when (remaining) {
         1 -> "1 goal left for today!"
@@ -270,9 +274,11 @@ private fun GoalsHeader(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Image(
                 painter = painterResource(R.drawable.ic_calendar),
-                contentDescription = null,
+                contentDescription = "Calendar",
                 colorFilter = ColorFilter.tint(onFloor),
-                modifier = Modifier.size(28.dp),
+                modifier = Modifier
+                    .size(28.dp)
+                    .clickable(role = Role.Button, onClick = onCalendar),
             )
             Spacer(Modifier.width(10.dp))
             Text(

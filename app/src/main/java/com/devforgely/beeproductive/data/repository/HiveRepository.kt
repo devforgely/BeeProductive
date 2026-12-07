@@ -14,6 +14,7 @@ import com.devforgely.beeproductive.data.local.entity.OwnedCosmeticEntity
 import com.devforgely.beeproductive.data.local.entity.StreakRepairEntity
 import com.devforgely.beeproductive.domain.model.BeePersonality
 import com.devforgely.beeproductive.domain.model.BeeProfile
+import com.devforgely.beeproductive.domain.model.Cosmetic
 import com.devforgely.beeproductive.domain.model.CosmeticCatalog
 import com.devforgely.beeproductive.domain.model.CosmeticKind
 import com.devforgely.beeproductive.domain.model.CycleCalendar
@@ -61,13 +62,20 @@ class HiveRepository @Inject constructor(
         ) { bee, cycle, honeyLedger, owned ->
             CoreHeader(bee, cycle, honeyLedger, owned.map { it.cosmeticId }.toSet())
         }
-        return core.flatMapLatest { coreHeader ->
-            val header = Header(
+        return combine(
+            core,
+            dao.observeHiveStart(),
+            dao.observeAllForages(),
+        ) { coreHeader, hiveStart, forages ->
+            Header(
                 coreHeader.bee,
                 coreHeader.cycle,
                 coreHeader.honeyLedger,
                 coreHeader.owned,
+                hiveStart,
+                forages,
             )
+        }.flatMapLatest { header ->
             val today = LocalDate.now()
             val cycle = header.cycle
             if (cycle == null) {
@@ -76,9 +84,8 @@ class HiveRepository @Inject constructor(
                 combine(
                     dao.observeHabits(cycle.id),
                     dao.observeLogs(cycle.id),
-                    dao.observeForages(cycle.id),
-                ) { habits, logs, forages ->
-                    CycleChunk(habits, logs, forages)
+                ) { habits, logs ->
+                    CycleChunk(habits, logs)
                 }.combine(
                     combine(
                         dao.observeRepairs(cycle.id),
@@ -138,6 +145,7 @@ class HiveRepository @Inject constructor(
         )
         grant(cycle.id, today, HoneyRules.HABIT_HONEY, "habit")
         val snap = observe().first()
+        maybeRecordForage(cycle.id, today, snap)
         val habit = snap.habits.firstOrNull { it.id == habitId } ?: return GoalCompletion(
             saved = true,
             honey = HoneyRules.HABIT_HONEY,
@@ -188,6 +196,7 @@ class HiveRepository @Inject constructor(
         val today = LocalDate.now().toString()
         dao.insertFocusGrant(FocusGrantEntity(cycleId = cycle.id, day = today))
         grant(cycle.id, today, HoneyRules.FOCUS_HONEY, "focus")
+        maybeRecordForage(cycle.id, today, observe().first())
         return true
     }
 
@@ -222,7 +231,7 @@ class HiveRepository @Inject constructor(
         val item = CosmeticCatalog.find(cosmeticId) ?: return ShopOutcome.Missing
         val snap = observe().first()
         val cycle = snap.cycle ?: return ShopOutcome.Missing
-        if (cosmeticId in snap.ownedIds) {
+        if (item.starter || cosmeticId in snap.ownedIds) {
             equip(cosmeticId)
             return ShopOutcome.Purchased
         }
@@ -239,6 +248,17 @@ class HiveRepository @Inject constructor(
         dao.insertOwned(OwnedCosmeticEntity(item.id, today))
         equip(item.id)
         return ShopOutcome.Purchased
+    }
+
+    suspend fun sell(cosmeticId: String): ShopOutcome {
+        val item = CosmeticCatalog.find(cosmeticId) ?: return ShopOutcome.Missing
+        if (item.starter) return ShopOutcome.Missing
+        val cycle = dao.activeCycle() ?: return ShopOutcome.Missing
+        if (dao.deleteOwned(item.id) == 0) return ShopOutcome.Missing
+        dao.bee()?.let { dao.upsertBee(it.without(item)) }
+        val refund = HoneyRules.resaleHoney(item.honeyCost)
+        if (refund > 0) grant(cycle.id, LocalDate.now().toString(), refund, "sell")
+        return ShopOutcome.Sold(refund)
     }
 
     suspend fun equip(cosmeticId: String) {
@@ -259,6 +279,22 @@ class HiveRepository @Inject constructor(
         id.startsWith("furniture/door/") -> copy(doorId = id)
         id.startsWith("furniture/window/") -> copy(windowId = id)
         id.startsWith("furniture/light/") -> copy(lightId = id)
+        else -> this
+    }
+
+    private fun BeeProfileEntity.without(item: Cosmetic): BeeProfileEntity = when (item.kind) {
+        CosmeticKind.OUTFIT -> if (outfitId == item.id) copy(outfitId = null) else this
+        CosmeticKind.WALLPAPER -> if (wallpaperId == item.id) copy(wallpaperId = null) else this
+        CosmeticKind.FLOORING -> if (flooringId == item.id) copy(flooringId = null) else this
+        CosmeticKind.FURNITURE -> withoutFurniture(item.id)
+        CosmeticKind.TRAVEL -> this
+    }
+
+    private fun BeeProfileEntity.withoutFurniture(id: String): BeeProfileEntity = when {
+        id.startsWith("furniture/bed/") && bedId == id -> copy(bedId = null)
+        id.startsWith("furniture/door/") && doorId == id -> copy(doorId = null)
+        id.startsWith("furniture/window/") && windowId == id -> copy(windowId = null)
+        id.startsWith("furniture/light/") && lightId == id -> copy(lightId = null)
         else -> this
     }
 
@@ -326,6 +362,20 @@ class HiveRepository @Inject constructor(
             ),
         )
     }
+
+    private suspend fun maybeRecordForage(cycleId: Long, day: String, snapshot: HiveSnapshot) {
+        if (snapshot.energyShown < HoneyRules.ENERGY_CAP) return
+        if (dao.forageFor(cycleId, day) != null) return
+        dao.insertForage(
+            ForageEntity(
+                cycleId = cycleId,
+                day = day,
+                rewardKind = "energy",
+                title = "Forage",
+                body = "",
+            ),
+        )
+    }
 }
 
 private data class CoreHeader(
@@ -340,12 +390,13 @@ private data class Header(
     val cycle: CycleEntity?,
     val honeyLedger: List<HoneyLedgerEntryEntity>,
     val owned: Set<String>,
+    val hiveStart: String?,
+    val forages: List<ForageEntity>,
 )
 
 private data class CycleChunk(
     val habits: List<HabitEntity>,
     val logs: List<HabitLogEntity>,
-    val forages: List<ForageEntity>,
 )
 
 private data class ExtraChunk(
@@ -399,7 +450,7 @@ private fun Header.toSnapshot(
                 doneToday = it.id in doneToday,
             )
         },
-        forages = chunk?.forages.orEmpty().map {
+        forages = forages.map {
             ForageItem(day = LocalDate.parse(it.day))
         },
         honeyLedger = honeyLedger.map {
@@ -411,5 +462,6 @@ private fun Header.toSnapshot(
         repairedStages = extra?.repairs.orEmpty().map { CycleStage.valueOf(it.stage) }.toSet(),
         milestones = extra?.milestones.orEmpty().map { it.dayMark }.toSet(),
         today = today,
+        hiveStartedOn = hiveStart?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
     )
 }

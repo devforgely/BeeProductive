@@ -1,6 +1,7 @@
 package com.devforgely.beeproductive.domain.model
 
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 data class BeeProfile(
     val name: String,
@@ -13,14 +14,15 @@ data class BeeProfile(
     val windowId: String? = null,
     val lightId: String? = null,
 ) {
-    fun equippedIds(): Set<String> = setOfNotNull(
+    /** Equipped pieces, with an empty slot counted as its starter. */
+    fun shownCosmeticIds(): Set<String> = setOfNotNull(
         outfitId,
-        wallpaperId,
-        flooringId,
-        bedId,
-        doorId,
-        windowId,
-        lightId,
+        wallpaperId ?: CosmeticCatalog.CreamWallpaper,
+        flooringId ?: CosmeticCatalog.HoneyFlooring,
+        bedId ?: CosmeticCatalog.FlowerBed,
+        doorId ?: CosmeticCatalog.HiveDoor,
+        windowId ?: CosmeticCatalog.HiveWindow,
+        lightId ?: CosmeticCatalog.CeilingLight,
     )
 }
 
@@ -68,6 +70,7 @@ data class HiveSnapshot(
     val repairedStages: Set<CycleStage> = emptySet(),
     val milestones: Set<Int> = emptySet(),
     val today: LocalDate = LocalDate.now(),
+    val hiveStartedOn: LocalDate? = null,
 ) {
     val activeHabits: List<HabitItem> get() = habits.filter { it.active }
     val dailyGoal: Int get() = HoneyRules.dailyGoal(activeHabits.size)
@@ -88,7 +91,16 @@ data class HiveSnapshot(
     val streak: Int
         get() = StreakCalculator.current(today, goalDays(), repairedDays)
 
+    val longestStreak: Int
+        get() = StreakCalculator.longest(goalDays() + repairedDays)
+
     val energyShown: Int get() = todayHoney.coerceAtMost(HoneyRules.ENERGY_CAP)
+
+    val daysInHive: Int
+        get() {
+            val start = hiveStartedOn ?: return 0
+            return ChronoUnit.DAYS.between(start, today).toInt().coerceAtLeast(0)
+        }
 
     val questAreas: List<LifeArea>
         get() = LifeArea.entries.filter { area -> activeHabits.any { it.area == area } }
@@ -186,4 +198,5 @@ sealed interface ShopOutcome {
     data object Purchased : ShopOutcome
     data object TooExpensive : ShopOutcome
     data object Missing : ShopOutcome
+    data class Sold(val honey: Int) : ShopOutcome
 }

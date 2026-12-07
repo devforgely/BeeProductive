@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- Outer flame body -->
+    <path
+        android:fillColor="#E8A317"
+        android:pathData="M12.5,2 C14.8,5.2 18.8,8.8 18.8,13.6 C18.8,18.1 15.8,21.5 12,21.5 C8.2,21.5 5.2,18.1 5.2,13.6 C5.2,10.8 6.1,9 7.3,7.8 C7.6,9.2 8.2,10.2 9.2,10.2 C9.5,6.8 10.8,4 12.5,2 Z" />
+
+    <!-- Inner glowing core -->
+    <path
+        android:fillColor="#F5C451"
+        android:pathData="M12,10.8 C13.8,12.6 15.5,14.2 15.5,16.2 C15.5,18.2 13.9,19.6 12,19.6 C10.1,19.6 8.5,18.2 8.5,16.2 C8.5,14.2 10.2,12.6 12,10.8 Z" />
+
+</vector>

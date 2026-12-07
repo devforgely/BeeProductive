@@ -58,18 +58,23 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -109,9 +114,13 @@ import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.svg.SvgDecoder
+import com.airbnb.lottie.LottieComposition
 import com.airbnb.lottie.compose.LottieAnimation
+import com.airbnb.lottie.compose.LottieCompositionResult
+import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.animateLottieCompositionAsState
+import com.airbnb.lottie.compose.rememberLottieComposition
 import com.devforgely.beeproductive.R
 import com.devforgely.beeproductive.core.theme.Blush
 import com.devforgely.beeproductive.core.theme.HoneyGold
@@ -121,11 +130,14 @@ import com.devforgely.beeproductive.core.theme.Sky
 import com.devforgely.beeproductive.domain.model.Cosmetic
 import com.devforgely.beeproductive.domain.model.CosmeticCatalog
 import com.devforgely.beeproductive.domain.model.CosmeticKind
+import com.devforgely.beeproductive.domain.model.HoneyRules
 import com.devforgely.beeproductive.domain.model.ShopOutcome
 import com.devforgely.beeproductive.ui.HiveViewModel
 import com.devforgely.beeproductive.ui.common.HoneyBalanceChip
+import com.devforgely.beeproductive.ui.onboarding.readDotLottieAnimation
 import com.devforgely.beeproductive.ui.onboarding.rememberBeeTraitsComposition
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import java.time.LocalDateTime
 import kotlin.math.PI
 import kotlin.math.sin
@@ -159,6 +171,12 @@ private val swatches = listOf(
     Swatch(Color(0xFFC9A4F2), Color(0xFF9A6AD4)),
     Swatch(Color(0xFFF6B0CC), Color(0xFFE07AA4)),
 )
+
+private enum class BearClip {
+    Welcome,
+    Idle,
+    Happy,
+}
 
 private enum class ShopMode(val label: String, val icon: Int) {
     Catalog("Catalog", R.drawable.catalog),
@@ -204,15 +222,17 @@ fun ShopView(
     }
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bee = snapshot.bee
-    val wearing = bee?.equippedIds().orEmpty()
+    val wearing = bee?.shownCosmeticIds().orEmpty()
     var mode by remember { mutableStateOf(ShopMode.Catalog) }
     var shelf by remember { mutableStateOf(ShopShelf.Furniture) }
     var shift by remember { mutableIntStateOf(0) }
     var note by remember { mutableStateOf<String?>(null) }
+    var pendingSale by remember { mutableStateOf<Cosmetic?>(null) }
+    var pendingBuy by remember { mutableStateOf<Cosmetic?>(null) }
     var lineIndex by remember { mutableIntStateOf(0) }
+    var bearReaction by remember { mutableIntStateOf(0) }
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     val entrance = remember { Animatable(0f) }
-    val pop = remember { Animatable(1f) }
     val spin = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
@@ -226,8 +246,6 @@ fun ShopView(
     }
     LaunchedEffect(note) {
         if (note != null) {
-            pop.snapTo(0.9f)
-            pop.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 420f))
             delay(3.2.seconds)
             note = null
         }
@@ -244,10 +262,13 @@ fun ShopView(
     }
 
     val pool = remember(shelf, mode, snapshot.ownedIds, now.toLocalDate(), shift) {
-        val base = CosmeticCatalog.all.filter { item ->
-            item.kind == shelf.kind && (mode == ShopMode.Catalog || item.id in snapshot.ownedIds)
+        val ofKind = CosmeticCatalog.all.filter { it.kind == shelf.kind }
+        val starters = CosmeticCatalog.starters.filter { it.kind == shelf.kind }
+        if (mode == ShopMode.Owned) {
+            starters + ofKind.filter { it.id in snapshot.ownedIds }
+        } else {
+            featured(ofKind, shift, now.dayOfYear)
         }
-        featured(base, shift, now.dayOfYear)
     }
     val emptyText = when {
         shelf == ShopShelf.Travel -> "New places are still on the wing."
@@ -282,8 +303,8 @@ fun ShopView(
                     )
                     ShopMascot(
                         line = note ?: brambleLines[lineIndex],
-                        pop = pop.value,
                         appear = appear,
+                        reaction = bearReaction,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
@@ -309,20 +330,53 @@ fun ShopView(
                     },
                     modifier = Modifier.align(Alignment.BottomCenter),
                     onBuy = { item ->
-                        val already = item.id in snapshot.ownedIds
-                        viewModel.buy(item.id) { outcome ->
-                            note = when (outcome) {
-                                ShopOutcome.Purchased ->
-                                    if (already) "Wearing ${item.name}. Honey of a choice."
-                                    else "${item.name} is yours. I licked the ribbon. Sorry."
-                                ShopOutcome.TooExpensive ->
-                                    "A little more honey and it is yours. I can wait. I have snacks."
-                                ShopOutcome.Missing -> "That one flew off. I only turned around for a snack."
+                        val already = item.starter || item.id in snapshot.ownedIds
+                        when {
+                            already -> viewModel.buy(item.id) { outcome ->
+                                note = shopLine(item, ownedAlready = true, outcome)
                             }
+                            snapshot.balance < item.honeyCost ->
+                                note = "A little more honey and it is yours. I can wait. I have snacks."
+                            else -> pendingBuy = item
                         }
                     },
+                    onSell = { pendingSale = it },
                 )
             }
+        }
+        pendingSale?.let { item ->
+            SellConfirmDialog(
+                item = item,
+                inUse = item.id in wearing,
+                onKeep = { pendingSale = null },
+                onSell = {
+                    pendingSale = null
+                    viewModel.sell(item.id) { outcome ->
+                        note = when (outcome) {
+                            is ShopOutcome.Sold ->
+                                "Sold ${item.name} for ${outcome.honey} honey. I kept the crumbs."
+                            ShopOutcome.Missing,
+                            ShopOutcome.Purchased,
+                            ShopOutcome.TooExpensive ->
+                                "That one flew off. I only turned around for a snack."
+                        }
+                        if (outcome is ShopOutcome.Sold) bearReaction += 1
+                    }
+                },
+            )
+        }
+        pendingBuy?.let { item ->
+            BuyConfirmDialog(
+                item = item,
+                onWait = { pendingBuy = null },
+                onBuy = {
+                    pendingBuy = null
+                    viewModel.buy(item.id) { outcome ->
+                        note = shopLine(item, ownedAlready = false, outcome)
+                        if (outcome == ShopOutcome.Purchased) bearReaction += 1
+                    }
+                },
+            )
         }
     }
 }
@@ -701,10 +755,30 @@ private fun PlusBee(phase: Float, modifier: Modifier = Modifier) {
 @Composable
 private fun ShopMascot(
     line: String,
-    pop: Float,
     appear: Float,
+    reaction: Int,
     modifier: Modifier = Modifier,
 ) {
+    var clip by remember { mutableStateOf(BearClip.Welcome) }
+    var clipToken by remember { mutableIntStateOf(0) }
+    val welcome by rememberBearComposition(BearWelcomeAnimationId)
+    val idle by rememberBearComposition(BearIdleAnimationId)
+    val happy by rememberBearComposition(BearHappyAnimationId)
+    LaunchedEffect(reaction) {
+        if (reaction == 0) return@LaunchedEffect
+        clipToken += 1
+        clip = BearClip.Happy
+    }
+    val composition = when (clip) {
+        BearClip.Welcome -> welcome
+        BearClip.Idle -> idle
+        BearClip.Happy -> happy
+    }
+    val playKey = when (clip) {
+        BearClip.Welcome -> "welcome"
+        BearClip.Idle -> "idle"
+        BearClip.Happy -> "happy-$reaction"
+    }
     BoxWithConstraints(modifier) {
         val gap = maxHeight
         val artworkRatio = 2274f / 1856f
@@ -737,26 +811,74 @@ private fun ShopMascot(
             Modifier
                 .align(Alignment.BottomStart)
                 .offset(x = bearStart)
-                .requiredSize(bearWidth, imageHeight),
+                .requiredSize(bearWidth, imageHeight)
+                .semantics { contentDescription = "Mr.Bramble" }
+                .graphicsLayer {
+                    translationY = imageHeight.toPx() * (1f - BearAboveShelf)
+                    val shownAmount = reveal(appear, 0.12f)
+                    alpha = shownAmount
+                    val settle = 0.88f + 0.12f * shownAmount
+                    scaleX = settle
+                    scaleY = settle
+                    transformOrigin = TransformOrigin(0.5f, 0.62f)
+                },
         ) {
-            Image(
-                painter = painterResource(R.drawable.bear),
-                contentDescription = "Mr.Bramble",
-                contentScale = ContentScale.FillBounds,
-                modifier = Modifier
-                    .requiredSize(bearWidth, imageHeight)
-                    .graphicsLayer {
-                        translationY = imageHeight.toPx() * (1f - BearAboveShelf)
-                        val reveal = reveal(appear, 0.12f)
-                        alpha = reveal
-                        val settle = 0.88f + 0.12f * reveal
-                        scaleX = settle * pop
-                        scaleY = settle * pop
-                        transformOrigin = TransformOrigin(0.5f, 0.62f)
+            key(playKey) {
+                val token = clipToken
+                BearClipPlayback(
+                    composition = composition,
+                    looping = clip == BearClip.Idle,
+                    onFinished = {
+                        if (clipToken == token) {
+                            clipToken += 1
+                            clip = BearClip.Idle
+                        }
                     },
-            )
+                    modifier = Modifier.requiredSize(bearWidth, imageHeight),
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun BearClipPlayback(
+    composition: LottieComposition?,
+    looping: Boolean,
+    onFinished: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val animation = animateLottieCompositionAsState(
+        composition = composition,
+        iterations = if (looping) LottieConstants.IterateForever else 1,
+        restartOnPlay = true,
+    )
+    val finished by rememberUpdatedState(onFinished)
+    if (!looping) {
+        LaunchedEffect(composition) {
+            if (composition == null) return@LaunchedEffect
+            snapshotFlow { animation.isAtEnd to animation.progress }
+                .first { (atEnd, frame) -> atEnd && frame > 0f }
+            finished()
+        }
+    }
+    LottieAnimation(
+        composition = composition,
+        progress = { animation.progress },
+        modifier = modifier,
+        contentScale = ContentScale.FillBounds,
+    )
+}
+
+@Composable
+private fun rememberBearComposition(animationId: String): LottieCompositionResult {
+    val context = LocalContext.current
+    val spec = remember(animationId) {
+        LottieCompositionSpec.JsonString(
+            readDotLottieAnimation(context, BearLottieAsset, animationId),
+        )
+    }
+    return rememberLottieComposition(spec)
 }
 
 @Composable
@@ -775,6 +897,7 @@ private fun ItemShelf(
     onRefresh: () -> Unit,
     onShelf: (ShopShelf) -> Unit,
     onBuy: (Cosmetic) -> Unit,
+    onSell: (Cosmetic) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -907,10 +1030,11 @@ private fun ItemShelf(
                         ShelfCard(
                             item = item,
                             swatch = swatches[index % swatches.size],
-                            owned = item.id in owned,
+                            owned = item.starter || item.id in owned,
                             wearing = item.id in wearing,
                             imageLoader = imageLoader,
                             onBuy = { onBuy(item) },
+                            onSell = { onSell(item) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(ShelfCardHeight),
@@ -987,18 +1111,21 @@ private fun ShelfCard(
     wearing: Boolean,
     imageLoader: ImageLoader,
     onBuy: () -> Unit,
+    onSell: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val scale = pressScale(interaction)
+    val canSell = owned && !item.starter
+    val refund = HoneyRules.resaleHoney(item.honeyCost)
     val price = when {
         wearing -> "On"
-        owned -> "Wear"
+        owned -> "Use"
         else -> item.honeyCost.toString()
     }
     val description = when {
-        wearing -> "${item.name}, wearing"
-        owned -> "${item.name}, owned, wear it"
+        wearing -> "${item.name}, in use"
+        owned -> "${item.name}, owned, use it"
         else -> "${item.name}, ${item.honeyCost} honey"
     }
     Box(
@@ -1009,16 +1136,19 @@ private fun ShelfCard(
                 scaleY = scale
             }
             .shadow(4.dp, CardShape)
-            .clip(CardShape)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                role = Role.Button,
-                onClick = onBuy,
-            )
-            .semantics { contentDescription = description },
+            .clip(CardShape),
     ) {
-        Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onBuy,
+                )
+                .semantics { contentDescription = description },
+        ) {
             Box(
                 Modifier
                     .weight(1f)
@@ -1045,7 +1175,8 @@ private fun ShelfCard(
                 Modifier
                     .fillMaxWidth()
                     .height(34.dp)
-                    .background(swatch.lip),
+                    .background(swatch.lip)
+                    .padding(end = if (canSell) 66.dp else 0.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1066,24 +1197,197 @@ private fun ShelfCard(
                 )
             }
         }
+        if (canSell) {
+            SellChip(
+                refund = refund,
+                name = item.name,
+                onSell = onSell,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 12.dp, bottom = 4.dp),
+            )
+        }
         if (wearing) {
             Box(
-                Modifier
+                modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(6.dp)
-                    .size(18.dp)
-                    .clip(CircleShape)
-                    .background(Color.White),
+                    .size(22.dp)
+                    .shadow(3.dp, CircleShape, ambientColor = Color(0x33000000), spotColor = Color(0x40000000)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = "✓",
-                    color = SageDeep,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp,
+                Box(
+                    Modifier
+                        .size(16.dp)
+                        .background(Color.White, CircleShape),
+                )
+                Image(
+                    painter = painterResource(R.drawable.ic_circle_tick),
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(SageDeep),
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun BuyConfirmDialog(
+    item: Cosmetic,
+    onWait: () -> Unit,
+    onBuy: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onWait,
+        shape = RoundedCornerShape(22.dp),
+        containerColor = Color.White,
+        title = {
+            Text(
+                text = "Buy ${item.name}?",
+                color = Color(0xFF2A2A2A),
+                fontFamily = RubikFontFamily,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 20.sp,
+            )
+        },
+        text = {
+            Text(
+                text = "I can set ${item.name} aside for ${item.honeyCost} honey. Say the word and it is yours.",
+                color = BrambleLine,
+                fontFamily = RubikFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+            )
+        },
+        dismissButton = {
+            TextButton(onClick = onWait) {
+                Text(
+                    text = "Wait",
+                    color = BrambleLine,
+                    fontFamily = RubikFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onBuy) {
+                Text(
+                    text = "Buy",
+                    color = FreeInk,
+                    fontFamily = RubikFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 15.sp,
+                )
+            }
+        },
+    )
+}
+
+@Composable
+private fun SellConfirmDialog(
+    item: Cosmetic,
+    inUse: Boolean,
+    onKeep: () -> Unit,
+    onSell: () -> Unit,
+) {
+    val refund = HoneyRules.resaleHoney(item.honeyCost)
+    val detail = if (inUse) {
+        "I can take ${item.name} back for $refund honey. It comes off the room, and I keep the crumbs."
+    } else {
+        "I can take ${item.name} back for $refund honey. Half the price, and I keep the crumbs."
+    }
+    AlertDialog(
+        onDismissRequest = onKeep,
+        shape = RoundedCornerShape(22.dp),
+        containerColor = Color.White,
+        title = {
+            Text(
+                text = "Sell ${item.name}?",
+                color = Color(0xFF2A2A2A),
+                fontFamily = RubikFontFamily,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 20.sp,
+            )
+        },
+        text = {
+            Text(
+                text = detail,
+                color = BrambleLine,
+                fontFamily = RubikFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+            )
+        },
+        dismissButton = {
+            TextButton(onClick = onKeep) {
+                Text(
+                    text = "Keep",
+                    color = BrambleLine,
+                    fontFamily = RubikFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onSell) {
+                Text(
+                    text = "Sell",
+                    color = FreeInk,
+                    fontFamily = RubikFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 15.sp,
+                )
+            }
+        },
+    )
+}
+
+@Composable
+private fun SellChip(
+    refund: Int,
+    name: String,
+    onSell: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val scale = pressScale(interaction)
+    Row(
+        modifier
+            .height(26.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(RoundedCornerShape(10.dp))
+            .background(FreePill)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClick = onSell,
+            )
+            .padding(horizontal = 6.dp)
+            .semantics { contentDescription = "Sell $name for $refund honey" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            painter = painterResource(R.drawable.honey),
+            contentDescription = null,
+            modifier = Modifier.size(14.dp),
+        )
+        Spacer(Modifier.width(3.dp))
+        Text(
+            text = refund.toString(),
+            color = FreeInk,
+            fontFamily = RubikFontFamily,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 13.sp,
+        )
     }
 }
 
@@ -1141,12 +1445,28 @@ private fun pressScale(interaction: MutableInteractionSource): Float {
 private fun reveal(progress: Float, start: Float): Float =
     ((progress - start) / (1f - start)).coerceIn(0f, 1f)
 
+private fun shopLine(item: Cosmetic, ownedAlready: Boolean, outcome: ShopOutcome): String =
+    when (outcome) {
+        ShopOutcome.Purchased ->
+            if (ownedAlready) "Using ${item.name}. Honey of a choice."
+            else "${item.name} is yours. I licked the ribbon. Sorry."
+        ShopOutcome.TooExpensive ->
+            "A little more honey and it is yours. I can wait. I have snacks."
+        ShopOutcome.Missing -> "That one flew off. I only turned around for a snack."
+        is ShopOutcome.Sold ->
+            "Sold ${item.name} for ${outcome.honey} honey. I kept the crumbs."
+    }
+
 private fun featured(items: List<Cosmetic>, shift: Int, dayOfYear: Int): List<Cosmetic> {
-    if (items.size < 2) return items
-    val offset = (dayOfYear + shift).mod(items.size)
-    val rotated = items.drop(offset) + items.take(offset)
-    return rotated
+    if (items.size <= ShelfSlots) return items
+    val start = ((dayOfYear + shift) * ShelfSlots).mod(items.size)
+    return List(ShelfSlots) { index -> items[(start + index) % items.size] }
 }
+
+private const val BearLottieAsset = "lottie/bear.lottie"
+private const val BearIdleAnimationId = "bear_idle"
+private const val BearWelcomeAnimationId = "bear_wave"
+private const val BearHappyAnimationId = "bear_happy"
 
 private const val ShelfSlots = 3
 private val ShelfCardHeight = 136.dp

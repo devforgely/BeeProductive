@@ -42,6 +42,7 @@ import com.devforgely.beeproductive.core.theme.HiveBackdrop
 import com.devforgely.beeproductive.core.theme.SettingsBackground
 import com.devforgely.beeproductive.core.theme.SupporterPurple
 import com.devforgely.beeproductive.ui.bee.BeeView
+import com.devforgely.beeproductive.ui.calendar.CalendarView
 import com.devforgely.beeproductive.ui.celebrate.CelebrationView
 import com.devforgely.beeproductive.ui.focus.FocusView
 import com.devforgely.beeproductive.ui.hive.HiveView
@@ -122,6 +123,7 @@ private fun HiveNavHost(startRoute: String) {
                             HomeView(
                                 onSettings = { nav.navigate(Routes.SETTINGS) },
                                 onFocus = { nav.navigate(Routes.FOCUS) },
+                                onCalendar = { nav.navigate(Routes.CALENDAR) },
                                 onCelebrate = { honey, cells ->
                                     nav.navigate(Routes.celebration(honey, cells))
                                 },
@@ -162,7 +164,12 @@ private fun HiveNavHost(startRoute: String) {
                         )
                     }
                     composable(Routes.BEE) {
-                        InsetPage(tabBar = true) { BeeView() }
+                        InsetPage(tabBar = true) {
+                            BeeView(onCalendar = { nav.navigate(Routes.CALENDAR) })
+                        }
+                    }
+                    composable(Routes.CALENDAR) {
+                        InsetPage { CalendarView(onBack = { nav.popBackStack() }) }
                     }
                     composable(Routes.FOCUS) { FocusView(onBack = { nav.popBackStack() }) }
                     composable(

@@ -2,7 +2,6 @@ package com.devforgely.beeproductive.domain.model
 
 object HoneyRules {
     const val HABIT_HONEY = 10
-    const val MINI_GOAL_HONEY = 15
     const val FORAGE_HONEY = 5
     const val PLUS_FORAGE_BONUS = 5
     const val FOCUS_HONEY = 1
@@ -26,4 +25,6 @@ object HoneyRules {
     fun forageBonus(): Int = PLUS_FORAGE_BONUS
 
     fun cellsForHoney(honey: Int): Int = (honey.coerceAtLeast(0) / CELL_CAPACITY)
+
+    fun resaleHoney(price: Int): Int = price.coerceAtLeast(0) / 2
 }

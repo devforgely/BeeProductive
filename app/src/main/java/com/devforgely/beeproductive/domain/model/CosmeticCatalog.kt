@@ -6,9 +6,17 @@ data class Cosmetic(
     val kind: CosmeticKind,
     val honeyCost: Int,
     val assetPath: String? = null,
+    val starter: Boolean = false,
 )
 
 object CosmeticCatalog {
+    const val CreamWallpaper = "wallpaper/cream.svg"
+    const val HoneyFlooring = "flooring/honey.svg"
+    const val HiveWindow = "furniture/window/window.svg"
+    const val HiveDoor = "furniture/door/door.svg"
+    const val FlowerBed = "furniture/bed/flower_bed.svg"
+    const val CeilingLight = "furniture/light/ceiling_light.svg"
+
     private const val LightHoney = 40
     private const val WindowHoney = 45
     private const val DoorHoney = 50
@@ -85,14 +93,24 @@ object CosmeticCatalog {
         piece("flooring/tartan_plaid_christmas_floor.svg", "Tartan plaid", FloorHoney, CosmeticKind.FLOORING),
     )
 
+    val starters: List<Cosmetic> = listOf(
+        piece(FlowerBed, "Flower bed", 0, starter = true),
+        piece(HiveDoor, "Hive door", 0, starter = true),
+        piece(HiveWindow, "Hive window", 0, starter = true),
+        piece(CeilingLight, "Ceiling light", 0, starter = true),
+        piece(CreamWallpaper, "Cream", 0, CosmeticKind.WALLPAPER, starter = true),
+        piece(HoneyFlooring, "Honey", 0, CosmeticKind.FLOORING, starter = true),
+    )
+
     val all: List<Cosmetic> = furniture + wallpaper + flooring
 
-    fun find(id: String?): Cosmetic? = all.firstOrNull { it.id == id }
+    fun find(id: String?): Cosmetic? = (starters + all).firstOrNull { it.id == id }
 
     private fun piece(
         path: String,
         name: String,
         honeyCost: Int,
         kind: CosmeticKind = CosmeticKind.FURNITURE,
-    ) = Cosmetic(path, name, kind, honeyCost, path)
+        starter: Boolean = false,
+    ) = Cosmetic(path, name, kind, honeyCost, path, starter)
 }

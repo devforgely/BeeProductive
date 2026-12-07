@@ -34,6 +34,23 @@ object StreakCalculator {
         }
         return streak
     }
+
+    fun longest(days: Set<LocalDate>): Int {
+        if (days.isEmpty()) return 0
+        val sorted = days.sorted()
+        var best = 1
+        var run = 1
+        for (index in 1 until sorted.size) {
+            val gap = java.time.temporal.ChronoUnit.DAYS.between(sorted[index - 1], sorted[index])
+            if (gap == 1L) {
+                run += 1
+                if (run > best) best = run
+            } else if (gap > 1L) {
+                run = 1
+            }
+        }
+        return best
+    }
 }
 
 object StreakRepair {

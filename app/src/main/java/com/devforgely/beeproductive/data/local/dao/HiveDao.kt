@@ -96,8 +96,17 @@ interface HiveDao {
     @Query("SELECT * FROM forages WHERE cycleId = :cycleId")
     fun observeForages(cycleId: Long): Flow<List<ForageEntity>>
 
-    @Insert
+    @Query("SELECT * FROM forages ORDER BY id")
+    fun observeAllForages(): Flow<List<ForageEntity>>
+
+    @Query("SELECT * FROM forages WHERE cycleId = :cycleId AND day = :day LIMIT 1")
+    suspend fun forageFor(cycleId: Long, day: String): ForageEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertForage(forage: ForageEntity)
+
+    @Query("SELECT MIN(startDate) FROM cycles")
+    fun observeHiveStart(): Flow<String?>
 
     @Query("SELECT * FROM journals WHERE cycleId = :cycleId ORDER BY id DESC")
     fun observeJournals(cycleId: Long): Flow<List<JournalEntity>>
@@ -125,6 +134,9 @@ interface HiveDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertOwned(owned: OwnedCosmeticEntity)
+
+    @Query("DELETE FROM owned_cosmetics WHERE cosmeticId = :cosmeticId")
+    suspend fun deleteOwned(cosmeticId: String): Int
 
     @Query("SELECT * FROM streak_repairs WHERE cycleId = :cycleId")
     fun observeRepairs(cycleId: Long): Flow<List<StreakRepairEntity>>

@@ -23,14 +23,8 @@ import coil3.svg.SvgDecoder
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.animateLottieCompositionAsState
+import com.devforgely.beeproductive.domain.model.CosmeticCatalog
 import com.devforgely.beeproductive.ui.onboarding.rememberBeeTraitsComposition
-
-private const val CreamWallpaper = "wallpaper/cream.svg"
-private const val HoneyFlooring = "flooring/honey.svg"
-private const val HiveWindow = "furniture/window/window.svg"
-private const val HiveDoor = "furniture/door/door.svg"
-private const val FlowerBed = "furniture/bed/flower_bed.svg"
-private const val CeilingLight = "furniture/light/ceiling_light.svg"
 
 /**
  * Home room. Asset arguments are paths under assets/.
@@ -46,12 +40,12 @@ fun HiveHomeScene(
     bedAsset: String? = null,
     lightAsset: String? = null,
 ) {
-    val wallpaper = wallpaperAsset ?: CreamWallpaper
-    val flooring = flooringAsset ?: HoneyFlooring
-    val window = windowAsset ?: HiveWindow
-    val door = doorAsset ?: HiveDoor
-    val bed = bedAsset ?: FlowerBed
-    val light = lightAsset ?: CeilingLight
+    val wallpaper = wallpaperAsset ?: CosmeticCatalog.CreamWallpaper
+    val flooring = flooringAsset ?: CosmeticCatalog.HoneyFlooring
+    val window = windowAsset ?: CosmeticCatalog.HiveWindow
+    val door = doorAsset ?: CosmeticCatalog.HiveDoor
+    val bed = bedAsset ?: CosmeticCatalog.FlowerBed
+    val light = lightAsset ?: CosmeticCatalog.CeilingLight
     val imageLoader = rememberSvgImageLoader()
     val idle by rememberBeeTraitsComposition("bee_idle")
     val idleProgress by animateLottieCompositionAsState(
