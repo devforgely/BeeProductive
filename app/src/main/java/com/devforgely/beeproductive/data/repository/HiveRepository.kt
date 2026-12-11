@@ -23,12 +23,16 @@ import com.devforgely.beeproductive.domain.model.CycleStatus
 import com.devforgely.beeproductive.domain.model.CycleView
 import com.devforgely.beeproductive.domain.model.ForageItem
 import com.devforgely.beeproductive.domain.model.GoalCompletion
-import com.devforgely.beeproductive.domain.model.HabitAddResult
+import com.devforgely.beeproductive.domain.model.GoalDraft
 import com.devforgely.beeproductive.domain.model.HabitItem
+import com.devforgely.beeproductive.domain.model.HabitRepeat
+import com.devforgely.beeproductive.domain.model.dueOn
+import com.devforgely.beeproductive.domain.model.HabitTimeSlot
 import com.devforgely.beeproductive.domain.model.HiveSnapshot
 import com.devforgely.beeproductive.domain.model.HoneyLedgerItem
 import com.devforgely.beeproductive.domain.model.HoneyRules
 import com.devforgely.beeproductive.domain.model.LifeArea
+import com.devforgely.beeproductive.domain.model.LifeAreaIcons
 import com.devforgely.beeproductive.domain.model.LifeAreaTemplate
 import com.devforgely.beeproductive.domain.model.LifeAreaTemplates
 import com.devforgely.beeproductive.domain.model.LogItem
@@ -43,6 +47,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import java.time.LocalDate
+import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -134,55 +139,165 @@ class HiveRepository @Inject constructor(
     suspend fun completeHabit(habitId: Long): GoalCompletion {
         val cycle = dao.activeCycle() ?: return GoalCompletion(saved = false)
         val today = LocalDate.now().toString()
-        if (dao.logFor(habitId, today)?.completed == true) return GoalCompletion(saved = false)
+        val entity = dao.habit(habitId) ?: return GoalCompletion(saved = false)
+        val target = entity.timesPerDay.coerceAtLeast(1)
+        val existing = dao.logFor(habitId, today)
+        val current = existing?.completions ?: 0
+        if (existing?.completed == true || current >= target) return GoalCompletion(saved = false)
+        val next = current + 1
+        val finished = next >= target
+        dao.insertLog(
+            HabitLogEntity(
+                id = existing?.id ?: 0,
+                habitId = habitId,
+                cycleId = cycle.id,
+                day = today,
+                completed = finished,
+                skipped = false,
+                completions = next,
+            ),
+        )
+        val ledgerId = if (finished) grant(cycle.id, today, HoneyRules.HABIT_HONEY, "habit") else 0
+        val repeat = runCatching { HabitRepeat.valueOf(entity.repeat) }.getOrDefault(HabitRepeat.DAILY)
+        if (finished && (entity.keepUntilComplete || repeat == HabitRepeat.NONE)) {
+            dao.retireHabit(habitId)
+        }
+        val snap = observe().first()
+        if (finished) maybeRecordForage(cycle.id, today, snap)
+        val habit = snap.habits.firstOrNull { it.id == habitId }
+        val due = snap.activeHabits.filter { it.dueOn(snap.today) }
+        val areaGoals = due.filter { it.area == (habit?.area ?: due.firstOrNull()?.area) }
+        val areaDone = finished && areaGoals.isNotEmpty() && areaGoals.all { it.doneToday }
+        val dayDone = finished && due.isNotEmpty() && due.all { it.doneToday }
+        return GoalCompletion(
+            saved = true,
+            honey = if (finished) HoneyRules.HABIT_HONEY else 0,
+            cells = if (finished) HoneyRules.cellsForHoney(HoneyRules.HABIT_HONEY) else 0,
+            celebrate = areaDone || dayDone,
+            ledgerId = ledgerId,
+            finished = finished,
+        )
+    }
+
+    suspend fun undoCompleteHabit(habitId: Long, ledgerId: Long = 0): Boolean {
+        val cycle = dao.activeCycle() ?: return false
+        val today = LocalDate.now().toString()
+        val log = dao.logFor(habitId, today) ?: return false
+        val finished = log.completed
+        if (log.completions <= 1) {
+            dao.deleteLog(habitId, today)
+        } else {
+            dao.insertLog(log.copy(completions = log.completions - 1, completed = false))
+        }
+        if (finished) {
+            val removed = if (ledgerId > 0) dao.deleteLedgerEntry(ledgerId) else 0
+            if (removed == 0) {
+                dao.latestLedgerEntry(cycle.id, today, "habit", HoneyRules.HABIT_HONEY)?.let { entry ->
+                    dao.deleteLedgerEntry(entry.id)
+                }
+            }
+            dao.restoreHabit(habitId)
+        }
+        return true
+    }
+
+    suspend fun saveGoal(habitId: Long, draft: GoalDraft): Boolean {
+        val cleaned = draft.title.trim()
+        if (cleaned.isEmpty()) return false
+        val snap = observe().first()
+        val cycle = snap.cycle ?: return false
+        val times = draft.timesPerDay.coerceIn(1, 10)
+        val date = draft.scheduledDate.toString()
+        if (habitId <= 0) {
+            dao.insertHabit(
+                HabitEntity(
+                    cycleId = cycle.id,
+                    title = cleaned,
+                    description = draft.description.trim(),
+                    lifeArea = draft.area.name,
+                    active = true,
+                    sortOrder = snap.habits.size,
+                    timeSlot = draft.timeSlot.name,
+                    repeat = draft.repeat.name,
+                    scheduledDate = date,
+                    notify = draft.notify,
+                    keepUntilComplete = draft.keepUntilComplete,
+                    timesPerDay = times,
+                    iconKey = LifeAreaIcons.resolved(draft.area, draft.iconKey),
+                ),
+            )
+            return true
+        }
+        if (dao.habit(habitId) == null) return false
+        dao.updateHabit(
+            id = habitId,
+            title = cleaned,
+            description = draft.description.trim(),
+            area = draft.area.name,
+            timeSlot = draft.timeSlot.name,
+            repeat = draft.repeat.name,
+            scheduledDate = date,
+            notify = draft.notify,
+            keepUntilComplete = draft.keepUntilComplete,
+            timesPerDay = times,
+            iconKey = LifeAreaIcons.resolved(draft.area, draft.iconKey),
+        )
+        return true
+    }
+
+    suspend fun setGoalOfDay(habitId: Long) {
+        val cycle = dao.activeCycle() ?: return
+        val today = LocalDate.now().toString()
+        val current = observe().first().habits.firstOrNull { it.id == habitId } ?: return
+        if (current.goalOfDay) {
+            dao.setGoalDay(habitId, null)
+        } else {
+            dao.clearGoalDays(cycle.id)
+            dao.setGoalDay(habitId, today)
+        }
+    }
+
+    suspend fun skipHabit(habitId: Long): Boolean {
+        val cycle = dao.activeCycle() ?: return false
+        val today = LocalDate.now().toString()
+        val existing = dao.logFor(habitId, today)
+        if (existing?.completed == true) return false
+        if (existing?.skipped == true) return true
         dao.insertLog(
             HabitLogEntity(
                 habitId = habitId,
                 cycleId = cycle.id,
                 day = today,
-                completed = true,
+                completed = false,
+                skipped = true,
             ),
         )
-        grant(cycle.id, today, HoneyRules.HABIT_HONEY, "habit")
-        val snap = observe().first()
-        maybeRecordForage(cycle.id, today, snap)
-        val habit = snap.habits.firstOrNull { it.id == habitId } ?: return GoalCompletion(
-            saved = true,
-            honey = HoneyRules.HABIT_HONEY,
-            cells = HoneyRules.cellsForHoney(HoneyRules.HABIT_HONEY),
-        )
-        val areaGoals = snap.activeHabits.filter { it.area == habit.area }
-        val areaDone = areaGoals.isNotEmpty() && areaGoals.all { it.doneToday }
-        val dayDone = snap.activeHabits.isNotEmpty() && snap.activeHabits.all { it.doneToday }
-        return GoalCompletion(
-            saved = true,
-            honey = HoneyRules.HABIT_HONEY,
-            cells = HoneyRules.cellsForHoney(HoneyRules.HABIT_HONEY),
-            celebrate = areaDone || dayDone,
-        )
+        return true
     }
 
-    suspend fun addHabit(title: String): HabitAddResult {
-        val cleaned = title.trim()
-        if (cleaned.isEmpty()) return HabitAddResult.NoCycle
-        val snap = observe().first()
-        val cycle = snap.cycle ?: return HabitAddResult.NoCycle
-        dao.insertHabit(
-            HabitEntity(
-                cycleId = cycle.id,
-                title = cleaned,
-                description = "",
-                lifeArea = cycle.lifeArea.name,
-                active = true,
-                sortOrder = snap.habits.size,
-            ),
-        )
-        return HabitAddResult.Added
+    suspend fun undoSkipHabit(habitId: Long): Boolean {
+        val today = LocalDate.now().toString()
+        val log = dao.logFor(habitId, today)
+        if (log?.skipped != true) return false
+        dao.deleteLog(habitId, today)
+        return true
     }
 
-    suspend fun renameHabit(id: Long, title: String) {
-        val cleaned = title.trim()
-        if (cleaned.isNotEmpty()) dao.renameHabit(id, cleaned)
+    suspend fun snoozeHabit(habitId: Long) {
+        val zone = ZoneId.systemDefault()
+        val now = System.currentTimeMillis()
+        val endOfDay = LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
+        val until = minOf(now + SNOOZE_MILLIS, endOfDay).coerceAtLeast(now)
+        dao.setSnoozeUntil(habitId, until)
+    }
+
+    suspend fun deleteHabit(habitId: Long): Boolean {
+        dao.retireHabit(habitId)
+        return true
+    }
+
+    suspend fun restoreHabit(habitId: Long) {
+        dao.restoreHabit(habitId)
     }
 
     suspend fun reorderHabits(orderedIds: List<Long>) {
@@ -317,21 +432,30 @@ class HiveRepository @Inject constructor(
     }
 
     private suspend fun insertHabits(cycleId: Long, habits: List<PlannedHabit>): List<Long> {
+        val used = mutableMapOf<LifeArea, Int>()
         return habits.mapIndexedNotNull { index, habit ->
             val cleaned = habit.title.trim()
-            if (cleaned.isEmpty()) null
-            else dao.insertHabit(
-                HabitEntity(
-                    cycleId = cycleId,
-                    title = cleaned,
-                    description = habit.description.ifBlank {
-                        LifeAreaTemplates.forArea(habit.area).northStar
-                    },
-                    lifeArea = habit.area.name,
-                    active = true,
-                    sortOrder = index,
-                ),
-            )
+            if (cleaned.isEmpty()) {
+                null
+            } else {
+                val keys = LifeAreaIcons.keys(habit.area)
+                val slot = used.getOrDefault(habit.area, 0)
+                used[habit.area] = slot + 1
+                dao.insertHabit(
+                    HabitEntity(
+                        cycleId = cycleId,
+                        title = cleaned,
+                        description = habit.description.ifBlank {
+                            LifeAreaTemplates.forArea(habit.area).northStar
+                        },
+                        lifeArea = habit.area.name,
+                        active = true,
+                        sortOrder = index,
+                        timeSlot = HabitTimeSlot.ANYTIME.name,
+                        iconKey = keys[slot % keys.size],
+                    ),
+                )
+            }
         }
     }
 
@@ -352,8 +476,8 @@ class HiveRepository @Inject constructor(
         }
     }
 
-    private suspend fun grant(cycleId: Long, day: String, amount: Int, reason: String) {
-        dao.insertHoneyLedgerEntry(
+    private suspend fun grant(cycleId: Long, day: String, amount: Int, reason: String): Long {
+        return dao.insertHoneyLedgerEntry(
             HoneyLedgerEntryEntity(
                 cycleId = cycleId,
                 day = day,
@@ -404,6 +528,8 @@ private data class ExtraChunk(
     val milestones: List<MilestoneEntity>,
 )
 
+private const val SNOOZE_MILLIS = 60L * 60L * 1000L
+
 private fun Header.toSnapshot(
     today: LocalDate,
     chunk: CycleChunk? = null,
@@ -419,10 +545,16 @@ private fun Header.toSnapshot(
             stage = CycleCalendar.stage(day),
         )
     }
-    val logs = chunk?.logs.orEmpty().map {
+    val logEntities = chunk?.logs.orEmpty()
+    val todayKey = today.toString()
+    val logs = logEntities.map {
         LogItem(it.habitId, LocalDate.parse(it.day), it.completed)
     }
-    val doneToday = logs.filter { it.day == today && it.completed }.map { it.habitId }.toSet()
+    val todayLogs = logEntities.filter { it.day == todayKey }.associateBy { it.habitId }
+    val skippedToday = todayLogs.values
+        .filter { it.skipped && !it.completed }
+        .map { it.habitId }
+        .toSet()
     return HiveSnapshot(
         bee = bee?.let {
             BeeProfile(
@@ -441,13 +573,32 @@ private fun Header.toSnapshot(
         habits = chunk?.habits.orEmpty().map {
             val fallback = cycleView?.lifeArea ?: LifeArea.MIND_FOCUS
             val area = runCatching { LifeArea.valueOf(it.lifeArea) }.getOrDefault(fallback)
+            val times = it.timesPerDay.coerceAtLeast(1)
+            val todayLog = todayLogs[it.id]
+            val completions = when {
+                todayLog == null -> 0
+                todayLog.completed && todayLog.completions < times -> times
+                else -> todayLog.completions
+            }
             HabitItem(
                 id = it.id,
                 title = it.title,
                 description = it.description,
                 area = area,
                 active = it.active,
-                doneToday = it.id in doneToday,
+                doneToday = todayLog?.completed == true || completions >= times,
+                timeSlot = runCatching { HabitTimeSlot.valueOf(it.timeSlot) }
+                    .getOrDefault(HabitTimeSlot.ANYTIME),
+                goalOfDay = it.goalDay == todayKey,
+                skippedToday = it.id in skippedToday,
+                snoozeUntil = it.snoozeUntil,
+                repeat = runCatching { HabitRepeat.valueOf(it.repeat) }.getOrDefault(HabitRepeat.DAILY),
+                scheduledDate = it.scheduledDate?.let { day -> runCatching { LocalDate.parse(day) }.getOrNull() },
+                notify = it.notify,
+                keepUntilComplete = it.keepUntilComplete,
+                timesPerDay = times,
+                completionsToday = completions,
+                iconKey = it.iconKey,
             )
         },
         forages = forages.map {

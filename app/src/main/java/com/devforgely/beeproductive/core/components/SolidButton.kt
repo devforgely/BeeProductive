@@ -3,6 +3,8 @@ package com.devforgely.beeproductive.core.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,9 +23,9 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.devforgely.beeproductive.core.theme.RubikFontFamily
+import com.devforgely.beeproductive.core.theme.SkyBlue
+import com.devforgely.beeproductive.core.theme.SkyBlueDeep
 
-private val SkyBlue = Color(0xFF52B4E8)
-private val SkyBlueShadow = Color(0xFF3A8FC4)
 private val SolidButtonShape = RoundedCornerShape(12.dp)
 private val SolidButtonShadowDrop = 4.dp
 
@@ -34,11 +36,45 @@ fun SolidButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     containerColor: Color = SkyBlue,
-    shadowColor: Color = SkyBlueShadow,
+    shadowColor: Color = SkyBlueDeep,
     contentColor: Color = Color.White,
     height: Dp = 52.dp,
     fontSize: TextUnit = 16.sp,
     shape: Shape = SolidButtonShape,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+) {
+    SolidButton(
+        enabled = enabled,
+        onClick = onClick,
+        modifier = modifier,
+        containerColor = containerColor,
+        shadowColor = shadowColor,
+        contentColor = contentColor,
+        height = height,
+        shape = shape,
+        contentPadding = contentPadding,
+    ) {
+        Text(
+            text = text,
+            fontFamily = RubikFontFamily,
+            fontSize = fontSize,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+@Composable
+fun SolidButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    containerColor: Color = SkyBlue,
+    shadowColor: Color = SkyBlueDeep,
+    contentColor: Color = Color.White,
+    height: Dp = 52.dp,
+    shape: Shape = SolidButtonShape,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+    content: @Composable RowScope.() -> Unit,
 ) {
     val disabledFace = lerp(Color.White, containerColor, 0.45f)
     val lip = if (enabled) shadowColor else lerp(disabledFace, shadowColor, 0.3f)
@@ -56,6 +92,7 @@ fun SolidButton(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(height)
+                .defaultMinSize(minWidth = 0.dp, minHeight = 0.dp)
                 .align(Alignment.TopCenter),
             shape = shape,
             elevation = ButtonDefaults.buttonElevation(
@@ -65,20 +102,14 @@ fun SolidButton(
                 hoveredElevation = 0.dp,
                 disabledElevation = 0.dp,
             ),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+            contentPadding = contentPadding,
             colors = ButtonDefaults.buttonColors(
                 containerColor = containerColor,
                 contentColor = contentColor,
                 disabledContainerColor = disabledFace,
                 disabledContentColor = contentColor.copy(alpha = 0.7f),
             ),
-        ) {
-            Text(
-                text = text,
-                fontFamily = RubikFontFamily,
-                fontSize = fontSize,
-                fontWeight = FontWeight.Bold,
-            )
-        }
+            content = content,
+        )
     }
 }

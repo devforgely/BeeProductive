@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="@android:color/white">
+
+    <!-- Three rounded daily duration bars -->
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M4,8A1,1 0,0 1,5 7H6.5A1,1 0,0 1,7.5 8V19.5A1,1 0,0 1,6.5 20.5H5A1,1 0,0 1,4 19.5Z M10.25,14.5A1,1 0,0 1,11.25 13.5H12.75A1,1 0,0 1,13.75 14.5V19.5A1,1 0,0 1,12.75 20.5H11.25A1,1 0,0 1,10.25 19.5Z M16.5,15.25A1,1 0,0 1,17.5 14.25H19A1,1 0,0 1,20 15.25V19.5A1,1 0,0 1,19 20.5H17.5A1,1 0,0 1,16.5 19.5Z" />
+
+    <!-- Clock badge with counter-clockwise hand cutouts -->
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M16,3A4.5,4.5 0,1 1,16 12A4.5,4.5 0,1 1,16 3Z M15.45,5.1V7.55A0.5,0.5 0,0 0,15.95 8.05H18.1A0.55,0.55 0,0 0,18.1 6.95H16.55V5.1A0.55,0.55 0,0 0,15.45 5.1Z" />
+</vector>

@@ -26,6 +26,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.devforgely.beeproductive.R
 import com.devforgely.beeproductive.core.components.SolidButton
+import com.devforgely.beeproductive.core.theme.Charcoal
+import com.devforgely.beeproductive.core.theme.LineGray
+import com.devforgely.beeproductive.core.theme.MutedGray
 import com.devforgely.beeproductive.core.theme.RubikFontFamily
 
 private val PronounHe = Color(0xFF3D9BE9)
@@ -41,7 +44,7 @@ internal fun PronounStep(viewModel: OnboardingViewModel) {
         Spacer(Modifier.height(16.dp))
         Text(
             text = "You met a new bee!",
-            color = WelcomeInk,
+            color = Charcoal,
             fontFamily = RubikFontFamily,
             fontSize = 28.sp,
             fontWeight = FontWeight.W800,
@@ -50,7 +53,7 @@ internal fun PronounStep(viewModel: OnboardingViewModel) {
         Spacer(Modifier.height(8.dp))
         Text(
             text = "your bee's pronouns",
-            color = WelcomeMuted,
+            color = MutedGray,
             fontFamily = RubikFontFamily,
             fontSize = 16.sp,
             fontWeight = FontWeight.W800,
@@ -88,7 +91,7 @@ private fun PronounChoice(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .border(2.dp, if (selected) tint else ChoiceIdle, RoundedCornerShape(16.dp))
+            .border(2.dp, if (selected) tint else LineGray, RoundedCornerShape(16.dp))
             .background(Color.White)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -104,7 +107,7 @@ private fun PronounChoice(
         Text(
             text = label,
             modifier = Modifier.weight(1f),
-            color = if (selected) WelcomeInk else Color(0xFFB0B4C0),
+            color = if (selected) Charcoal else Color(0xFFB0B4C0),
             fontFamily = RubikFontFamily,
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,

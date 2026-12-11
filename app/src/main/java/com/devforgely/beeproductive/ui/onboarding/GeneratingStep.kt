@@ -27,7 +27,10 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.devforgely.beeproductive.core.theme.Charcoal
+import com.devforgely.beeproductive.core.theme.LineGray
 import com.devforgely.beeproductive.core.theme.RubikFontFamily
+import com.devforgely.beeproductive.core.theme.SkyBlue
 
 @Composable
 internal fun GeneratingStep(viewModel: OnboardingViewModel) {
@@ -52,8 +55,8 @@ internal fun GeneratingStep(viewModel: OnboardingViewModel) {
             CircularProgressIndicator(
                 progress = { progress.value },
                 modifier = Modifier.fillMaxSize(),
-                color = WelcomeSkyBlue,
-                trackColor = ChoiceIdle,
+                color = SkyBlue,
+                trackColor = LineGray,
                 strokeWidth = 10.dp,
                 strokeCap = StrokeCap.Round,
                 gapSize = 0.dp,
@@ -67,7 +70,7 @@ internal fun GeneratingStep(viewModel: OnboardingViewModel) {
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
             style = TextStyle(
-                color = WelcomeInk,
+                color = Charcoal,
                 fontFamily = RubikFontFamily,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.W800,

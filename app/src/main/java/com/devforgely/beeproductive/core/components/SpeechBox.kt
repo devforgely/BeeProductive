@@ -20,11 +20,11 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.devforgely.beeproductive.core.theme.Charcoal
 import com.devforgely.beeproductive.core.theme.RubikFontFamily
 
 private val SpeechFill = Color(0xFFF7F7F8)
 private val SpeechOutline = Color(0xFFE6E6EB)
-private val SpeechInk = Color(0xFF252525)
 
 private class SpeechBubbleShape : Shape {
     override fun createOutline(
@@ -103,7 +103,7 @@ fun SpeechBox(text: String) {
             .background(SpeechFill, shape)
             .border(1.5.dp, SpeechOutline, shape)
             .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 14.dp + tailHeight),
-        color = SpeechInk,
+        color = Charcoal,
         fontFamily = RubikFontFamily,
         fontSize = 16.sp,
         fontWeight = FontWeight.Bold,

@@ -25,7 +25,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.devforgely.beeproductive.R
 import com.devforgely.beeproductive.core.components.SolidButton
+import com.devforgely.beeproductive.core.theme.Charcoal
+import com.devforgely.beeproductive.core.theme.LineGray
+import com.devforgely.beeproductive.core.theme.MutedGray
 import com.devforgely.beeproductive.core.theme.RubikFontFamily
+import com.devforgely.beeproductive.core.theme.SkyBlue
 import com.devforgely.beeproductive.domain.model.LifeArea
 
 private val supportChoices = listOf(
@@ -42,7 +46,7 @@ internal fun SupportStep(viewModel: OnboardingViewModel) {
         Spacer(Modifier.height(12.dp))
         Text(
             text = "Where do you want support?",
-            color = WelcomeInk,
+            color = Charcoal,
             fontFamily = RubikFontFamily,
             fontSize = 26.sp,
             fontWeight = FontWeight.W800,
@@ -51,7 +55,7 @@ internal fun SupportStep(viewModel: OnboardingViewModel) {
         Spacer(Modifier.height(8.dp))
         Text(
             text = "Choose every area that fits.",
-            color = WelcomeMuted,
+            color = MutedGray,
             fontFamily = RubikFontFamily,
             fontSize = 15.sp,
             fontWeight = FontWeight.W800,
@@ -85,7 +89,7 @@ private fun SupportChoice(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .border(2.dp, if (selected) WelcomeSkyBlue else ChoiceIdle, RoundedCornerShape(16.dp))
+            .border(2.dp, if (selected) SkyBlue else LineGray, RoundedCornerShape(16.dp))
             .background(Color.White)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -94,7 +98,7 @@ private fun SupportChoice(
         Text(
             text = label,
             modifier = Modifier.weight(1f),
-            color = if (selected) WelcomeInk else Color(0xFF8E8E93),
+            color = if (selected) Charcoal else MutedGray,
             fontFamily = RubikFontFamily,
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
@@ -104,7 +108,7 @@ private fun SupportChoice(
                 painter = painterResource(R.drawable.ic_circle_tick),
                 contentDescription = null,
                 modifier = Modifier.size(22.dp),
-                colorFilter = ColorFilter.tint(WelcomeSkyBlue),
+                colorFilter = ColorFilter.tint(SkyBlue),
             )
         }
     }

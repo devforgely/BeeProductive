@@ -12,19 +12,21 @@ import javax.inject.Singleton
 class HiveNotifier @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) {
-    fun morning(beeName: String) {
+    fun morning(beeName: String, goals: List<String> = emptyList()) {
+        val extra = goals.takeIf { it.isNotEmpty() }?.joinToString(", ")
         show(
             id = 1,
             title = "$beeName is hovering by the hive",
-            body = "A small action is enough today.",
+            body = extra ?: "A small action is enough today.",
         )
     }
 
-    fun evening(beeName: String) {
+    fun evening(beeName: String, goals: List<String> = emptyList()) {
+        val extra = goals.takeIf { it.isNotEmpty() }?.joinToString(", ")
         show(
             id = 2,
             title = "Want to tuck the day in?",
-            body = "$beeName saved a quiet cell for a light review.",
+            body = extra ?: "$beeName saved a quiet cell for a light review.",
         )
     }
 

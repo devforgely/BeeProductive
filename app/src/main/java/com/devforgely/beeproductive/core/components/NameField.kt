@@ -31,12 +31,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.devforgely.beeproductive.R
 import com.devforgely.beeproductive.core.theme.BeeProductiveTheme
+import com.devforgely.beeproductive.core.theme.Charcoal
+import com.devforgely.beeproductive.core.theme.LineGray
+import com.devforgely.beeproductive.core.theme.MutedGray
 import com.devforgely.beeproductive.core.theme.RubikFontFamily
-
-private val NameInk = Color(0xFF252525)
-private val NameMuted = Color(0xFF8E8E93)
-private val NameSky = Color(0xFF52B4E8)
-private val NameIdle = Color(0xFFE6E6EA)
+import com.devforgely.beeproductive.core.theme.SkyBlue
 
 @Composable
 fun NameField(
@@ -55,14 +54,14 @@ fun NameField(
                 fontFamily = RubikFontFamily,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = NameInk,
+                color = Charcoal,
                 textAlign = TextAlign.Center,
             ),
             placeholder = {
                 Text(
                     text = placeholder,
                     modifier = Modifier.fillMaxWidth(),
-                    color = NameMuted,
+                    color = MutedGray,
                     fontFamily = RubikFontFamily,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
@@ -72,11 +71,11 @@ fun NameField(
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
             shape = RoundedCornerShape(16.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = NameSky,
-                unfocusedBorderColor = NameIdle,
+                focusedBorderColor = SkyBlue,
+                unfocusedBorderColor = LineGray,
                 focusedContainerColor = Color.White,
                 unfocusedContainerColor = Color.White,
-                cursorColor = NameSky,
+                cursorColor = SkyBlue,
             ),
         )
         if (value.isNotEmpty()) {
@@ -88,7 +87,7 @@ fun NameField(
                     painter = painterResource(R.drawable.ic_x),
                     contentDescription = "Clear",
                     modifier = Modifier.size(20.dp),
-                    colorFilter = ColorFilter.tint(NameMuted),
+                    colorFilter = ColorFilter.tint(MutedGray),
                 )
             }
         }

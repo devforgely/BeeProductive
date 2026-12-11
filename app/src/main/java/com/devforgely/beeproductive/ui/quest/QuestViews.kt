@@ -432,7 +432,7 @@ private fun DetailCard(content: @Composable () -> Unit) {
                 shape = RoundedCornerShape(24.dp),
                 shadow = Shadow(
                     radius = 14.dp,
-                    color = Color(0xFF3E3428),
+                    color = Ink,
                     spread = 1.dp,
                     offset = DpOffset.Zero,
                     alpha = 0.18f,

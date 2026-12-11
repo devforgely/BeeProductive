@@ -37,7 +37,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.devforgely.beeproductive.R
 import com.devforgely.beeproductive.core.components.SolidButton
+import com.devforgely.beeproductive.core.theme.Charcoal
+import com.devforgely.beeproductive.core.theme.LineGray
+import com.devforgely.beeproductive.core.theme.MutedGray
 import com.devforgely.beeproductive.core.theme.RubikFontFamily
+import com.devforgely.beeproductive.core.theme.SkyBlue
 import com.devforgely.beeproductive.domain.model.BeePersonality
 
 private data class TraitChoice(
@@ -77,7 +81,7 @@ internal fun TraitStep(viewModel: OnboardingViewModel) {
         Spacer(Modifier.height(12.dp))
         Text(
             text = "Choose a trait for $beeName",
-            color = WelcomeInk,
+            color = Charcoal,
             fontFamily = RubikFontFamily,
             fontSize = 26.sp,
             fontWeight = FontWeight.W800,
@@ -86,7 +90,7 @@ internal fun TraitStep(viewModel: OnboardingViewModel) {
         Spacer(Modifier.height(6.dp))
         Text(
             text = "$beeName is $chosen",
-            color = WelcomeMuted,
+            color = MutedGray,
             fontFamily = RubikFontFamily,
             fontSize = 16.sp,
             fontWeight = FontWeight.W800,
@@ -140,7 +144,7 @@ private fun TraitChoiceRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .border(2.dp, if (selected) WelcomeSkyBlue else ChoiceIdle, RoundedCornerShape(16.dp))
+            .border(2.dp, if (selected) SkyBlue else LineGray, RoundedCornerShape(16.dp))
             .background(Color.White)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -160,7 +164,7 @@ private fun TraitChoiceRow(
         Column(Modifier.weight(1f)) {
             Text(
                 text = label,
-                color = if (selected) WelcomeInk else Color(0xFF8E8E93),
+                color = if (selected) Charcoal else MutedGray,
                 fontFamily = RubikFontFamily,
                 fontSize = 16.sp,
                 lineHeight = 18.sp,
@@ -170,7 +174,7 @@ private fun TraitChoiceRow(
             Spacer(Modifier.height(3.dp))
             Text(
                 text = description,
-                color = if (selected) WelcomeMuted else Color(0xFFB0B0B5),
+                color = if (selected) MutedGray else Color(0xFFB0B0B5),
                 fontFamily = RubikFontFamily,
                 fontSize = 13.sp,
                 lineHeight = 16.sp,

@@ -63,14 +63,62 @@ interface HiveDao {
     @Insert
     suspend fun insertHabit(habit: HabitEntity): Long
 
+    @Query("SELECT * FROM habits WHERE id = :id")
+    suspend fun habit(id: Long): HabitEntity?
+
     @Query("UPDATE habits SET title = :title WHERE id = :id")
     suspend fun renameHabit(id: Long, title: String)
+
+    @Query("SELECT * FROM habits WHERE active = 1 AND notify = 1")
+    suspend fun notifyHabits(): List<HabitEntity>
+
+    @Query(
+        """
+        UPDATE habits SET
+            title = :title,
+            description = :description,
+            lifeArea = :area,
+            timeSlot = :timeSlot,
+            repeat = :repeat,
+            scheduledDate = :scheduledDate,
+            notify = :notify,
+            keepUntilComplete = :keepUntilComplete,
+            timesPerDay = :timesPerDay,
+            iconKey = :iconKey
+        WHERE id = :id
+        """,
+    )
+    suspend fun updateHabit(
+        id: Long,
+        title: String,
+        description: String,
+        area: String,
+        timeSlot: String,
+        repeat: String,
+        scheduledDate: String?,
+        notify: Boolean,
+        keepUntilComplete: Boolean,
+        timesPerDay: Int,
+        iconKey: String?,
+    )
 
     @Query("UPDATE habits SET sortOrder = :sortOrder WHERE id = :id")
     suspend fun updateHabitSort(id: Long, sortOrder: Int)
 
     @Query("UPDATE habits SET active = 0 WHERE id = :id")
     suspend fun retireHabit(id: Long)
+
+    @Query("UPDATE habits SET active = 1 WHERE id = :id")
+    suspend fun restoreHabit(id: Long)
+
+    @Query("UPDATE habits SET goalDay = NULL WHERE cycleId = :cycleId")
+    suspend fun clearGoalDays(cycleId: Long)
+
+    @Query("UPDATE habits SET goalDay = :day WHERE id = :id")
+    suspend fun setGoalDay(id: Long, day: String?)
+
+    @Query("UPDATE habits SET snoozeUntil = :until WHERE id = :id")
+    suspend fun setSnoozeUntil(id: Long, until: Long?)
 
     @Query("SELECT * FROM habit_logs WHERE cycleId = :cycleId")
     fun observeLogs(cycleId: Long): Flow<List<HabitLogEntity>>
@@ -80,6 +128,9 @@ interface HiveDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLog(log: HabitLogEntity)
+
+    @Query("DELETE FROM habit_logs WHERE habitId = :habitId AND day = :day")
+    suspend fun deleteLog(habitId: Long, day: String)
 
     @Query("SELECT * FROM check_ins WHERE cycleId = :cycleId")
     fun observeCheckIns(cycleId: Long): Flow<List<CheckInEntity>>
@@ -91,7 +142,13 @@ interface HiveDao {
     fun observeHoneyLedger(): Flow<List<HoneyLedgerEntryEntity>>
 
     @Insert
-    suspend fun insertHoneyLedgerEntry(entry: HoneyLedgerEntryEntity)
+    suspend fun insertHoneyLedgerEntry(entry: HoneyLedgerEntryEntity): Long
+
+    @Query("SELECT * FROM nectar_ledger WHERE cycleId = :cycleId AND day = :day AND reason = :reason AND amount = :amount ORDER BY id DESC LIMIT 1")
+    suspend fun latestLedgerEntry(cycleId: Long, day: String, reason: String, amount: Int): HoneyLedgerEntryEntity?
+
+    @Query("DELETE FROM nectar_ledger WHERE id = :id")
+    suspend fun deleteLedgerEntry(id: Long): Int
 
     @Query("SELECT * FROM forages WHERE cycleId = :cycleId")
     fun observeForages(cycleId: Long): Flow<List<ForageEntity>>

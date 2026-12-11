@@ -29,7 +29,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.devforgely.beeproductive.core.components.SolidButton
 import com.devforgely.beeproductive.core.components.SpeechBox
+import com.devforgely.beeproductive.core.theme.Charcoal
+import com.devforgely.beeproductive.core.theme.MutedGray
 import com.devforgely.beeproductive.core.theme.RubikFontFamily
+import com.devforgely.beeproductive.core.theme.WaxPaper
 
 private val PlanPaper = Color(0xFFFFF2E0)
 private val PlanBorder = Color(0xFFFFC48A)
@@ -76,7 +79,7 @@ private fun StarterPlanCard(
             Text(
                 text = "$userName's starter plan",
                 modifier = Modifier.fillMaxWidth(),
-                color = WelcomeInk,
+                color = Charcoal,
                 fontFamily = RubikFontFamily,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.W800,
@@ -86,7 +89,7 @@ private fun StarterPlanCard(
             Text(
                 text = "Achieve these easy goals with $beeName",
                 modifier = Modifier.fillMaxWidth(),
-                color = WelcomeMuted,
+                color = MutedGray,
                 fontFamily = RubikFontFamily,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.W800,
@@ -95,7 +98,7 @@ private fun StarterPlanCard(
             Spacer(Modifier.height(8.dp))
             goals.forEachIndexed { index, goal ->
                 if (index > 0) {
-                    HorizontalDivider(color = Color(0xFFF0E4C8))
+                    HorizontalDivider(color = WaxPaper)
                 }
                 Row(
                     modifier = Modifier
@@ -111,7 +114,7 @@ private fun StarterPlanCard(
                     Spacer(Modifier.width(12.dp))
                     Text(
                         text = goal.title,
-                        color = WelcomeInk,
+                        color = Charcoal,
                         fontFamily = RubikFontFamily,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,

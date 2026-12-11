@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+
+    <!-- Outer White Border -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M50,1.5A48.5,48.5 0,1 1,50 98.5A48.5,48.5 0,1 1,50 1.5Z" />
+
+    <!-- Base Face Circle -->
+    <path
+        android:fillColor="#FFD65A"
+        android:pathData="M50,6A44,44 0,1 1,50 94A44,44 0,1 1,50 6Z" />
+
+    <!-- Bottom-Right Shadow Crescent -->
+    <path
+        android:fillColor="#FFC345"
+        android:pathData="M77.09,15.33A44,44 0,1 1,12.69 73.32A44,44 0,0 0,77.09 15.33Z" />
+
+    <!-- Top-Left Inset Gloss Highlight -->
+    <path
+        android:fillColor="#FFF099"
+        android:fillAlpha="0.48"
+        android:pathData="M16.03,72.06A40.5,40.5 0,0 1,82.34 25.63A41.0,41.0 0,0 0,16.03 72.06Z" />
+
+    <!-- Left Pink Cheek -->
+    <path
+        android:fillColor="#F89CB0"
+        android:pathData="M17.6,49.3A8.2,8.2 0,1 1,17.6 65.7A8.2,8.2 0,1 1,17.6 49.3Z" />
+
+    <!-- Right Pink Cheek -->
+    <path
+        android:fillColor="#F89CB0"
+        android:pathData="M82.4,49.3A8.2,8.2 0,1 1,82.4 65.7A8.2,8.2 0,1 1,82.4 49.3Z" />
+
+    <!-- Left Closed Eye (Downward Curve) -->
+    <path
+        android:fillColor="#2C3034"
+        android:pathData="M25.7,40.5Q31.5,45.8 37.3,40.5A1.25,1.25 0,0 1,39.1 42.1Q31.5,51.6 23.9,42.1A1.25,1.25 0,0 1,25.7 40.5Z" />
+
+    <!-- Right Closed Eye (Downward Curve) -->
+    <path
+        android:fillColor="#2C3034"
+        android:pathData="M62.7,40.5Q68.5,45.8 74.3,40.5A1.25,1.25 0,0 1,76.1 42.1Q68.5,51.6 60.9,42.1A1.25,1.25 0,0 1,62.7 40.5Z" />
+
+    <!-- Smiling Mouth (Tapered Crescent) -->
+    <path
+        android:fillColor="#564134"
+        android:pathData="M31.5,53.7C39.5,64.2 60.5,64.2 68.5,53.7A1.4,1.4 0,0 1,70.5 55.5C61.5,73.2 38.5,73.2 29.5,55.5A1.4,1.4 0,0 1,31.5 53.7Z" />
+
+</vector>

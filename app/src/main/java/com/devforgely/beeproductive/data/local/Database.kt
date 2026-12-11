@@ -37,7 +37,7 @@ import com.devforgely.beeproductive.data.local.entity.WeeklyReviewEntity
         MilestoneEntity::class,
         FocusGrantEntity::class,
     ],
-    version = 8,
+    version = 1,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {

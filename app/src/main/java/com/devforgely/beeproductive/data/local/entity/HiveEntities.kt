@@ -54,6 +54,15 @@ data class HabitEntity(
     val lifeArea: String,
     val active: Boolean,
     val sortOrder: Int,
+    val timeSlot: String = "ANYTIME",
+    val goalDay: String? = null,
+    val snoozeUntil: Long? = null,
+    val repeat: String = "DAILY",
+    val scheduledDate: String? = null,
+    val notify: Boolean = false,
+    val keepUntilComplete: Boolean = false,
+    val timesPerDay: Int = 1,
+    val iconKey: String? = null,
 )
 
 @Entity(
@@ -66,6 +75,8 @@ data class HabitLogEntity(
     val cycleId: Long,
     val day: String,
     val completed: Boolean,
+    val skipped: Boolean = false,
+    val completions: Int = 0,
 )
 
 @Entity(

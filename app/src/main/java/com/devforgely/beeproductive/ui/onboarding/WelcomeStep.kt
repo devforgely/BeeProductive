@@ -28,18 +28,21 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.devforgely.beeproductive.R
+import com.devforgely.beeproductive.core.theme.Charcoal
+import com.devforgely.beeproductive.core.theme.MutedGray
 import com.devforgely.beeproductive.core.theme.RubikFontFamily
+import com.devforgely.beeproductive.core.theme.SkyBlue
+import com.devforgely.beeproductive.core.theme.SkyBlueDeep
 
-private val WelcomeSkyBlueShadow = Color(0xFF3A8FC4)
 private val WelcomeButtonShadowDrop = 4.dp
 
 @Composable
 internal fun WelcomeStep(onNext: () -> Unit) {
     val agreement = buildAnnotatedString {
         append("By continuing, you agree to our ")
-        withStyle(SpanStyle(color = WelcomeSkyBlue)) { append("Terms of Service") }
+        withStyle(SpanStyle(color = SkyBlue)) { append("Terms of Service") }
         append("\nand ")
-        withStyle(SpanStyle(color = WelcomeSkyBlue)) { append("Privacy Policy") }
+        withStyle(SpanStyle(color = SkyBlue)) { append("Privacy Policy") }
     }
     Column(
         modifier = Modifier
@@ -61,7 +64,7 @@ internal fun WelcomeStep(onNext: () -> Unit) {
             Spacer(Modifier.height(18.dp))
             Text(
                 text = "Bee Productive",
-                color = WelcomeInk,
+                color = Charcoal,
                 fontFamily = RubikFontFamily,
                 fontSize = 32.sp,
                 fontWeight = FontWeight.W800,
@@ -70,7 +73,7 @@ internal fun WelcomeStep(onNext: () -> Unit) {
             Spacer(Modifier.height(6.dp))
             Text(
                 text = "Your new buzz-buddy for sweet success.",
-                color = WelcomeMuted,
+                color = MutedGray,
                 fontFamily = RubikFontFamily,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.W800,
@@ -88,7 +91,7 @@ internal fun WelcomeStep(onNext: () -> Unit) {
                     .fillMaxWidth(0.85f)
                     .height(52.dp)
                     .align(Alignment.BottomCenter)
-                    .background(WelcomeSkyBlueShadow, WelcomeButtonShape),
+                    .background(SkyBlueDeep, WelcomeButtonShape),
             )
             Button(
                 onClick = onNext,
@@ -99,7 +102,7 @@ internal fun WelcomeStep(onNext: () -> Unit) {
                 shape = WelcomeButtonShape,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = WelcomeSkyBlue,
+                    containerColor = SkyBlue,
                     contentColor = Color.White,
                 )
             ) {
@@ -114,7 +117,7 @@ internal fun WelcomeStep(onNext: () -> Unit) {
         Spacer(Modifier.height(18.dp))
         Text(
             text = agreement,
-            color = WelcomeMuted,
+            color = MutedGray,
             fontFamily = RubikFontFamily,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,

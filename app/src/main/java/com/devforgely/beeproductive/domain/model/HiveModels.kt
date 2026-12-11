@@ -8,6 +8,19 @@ enum class LifeArea(val label: String) {
     REST("Rest"),
 }
 
+enum class HabitTimeSlot(val label: String) {
+    START_OF_DAY("Start of the day"),
+    MIDDAY("Midday"),
+    END_OF_DAY("End of the day"),
+    ANYTIME("Any time"),
+}
+
+enum class HabitRepeat(val label: String) {
+    NONE("Does not repeat"),
+    DAILY("Daily"),
+    WEEKLY("Weekly"),
+}
+
 enum class BeePersonality(val label: String, val blurb: String) {
     DILIGENT("Diligent", "Steady wings, careful work."),
     PLAYFUL("Playful", "A bounce in every flight."),

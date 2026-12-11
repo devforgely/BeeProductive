@@ -36,6 +36,8 @@ import androidx.compose.ui.util.lerp
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.animateLottieCompositionAsState
+import com.devforgely.beeproductive.core.theme.Charcoal
+import com.devforgely.beeproductive.core.theme.MutedGray
 import com.devforgely.beeproductive.core.theme.RubikFontFamily
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -232,7 +234,7 @@ internal fun HiveIntroStep(onFinished: () -> Unit) {
                     alpha = caption.value
                     translationY = (1f - caption.value) * captionRisePx
                 },
-            color = WelcomeInk,
+            color = Charcoal,
             fontFamily = RubikFontFamily,
             fontSize = 26.sp,
             fontWeight = FontWeight.W800,
@@ -244,7 +246,7 @@ internal fun HiveIntroStep(onFinished: () -> Unit) {
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 48.dp)
                 .graphicsLayer { alpha = hintAlpha },
-            color = WelcomeMuted,
+            color = MutedGray,
             fontFamily = RubikFontFamily,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,

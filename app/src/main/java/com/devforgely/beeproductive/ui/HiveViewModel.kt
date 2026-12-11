@@ -8,7 +8,7 @@ import com.devforgely.beeproductive.data.repository.HiveRepository
 import com.devforgely.beeproductive.data.repository.NotificationRepository
 import com.devforgely.beeproductive.data.repository.UserPreferencesRepository
 import com.devforgely.beeproductive.domain.model.GoalCompletion
-import com.devforgely.beeproductive.domain.model.HabitAddResult
+import com.devforgely.beeproductive.domain.model.GoalDraft
 import com.devforgely.beeproductive.domain.model.HiveSnapshot
 import com.devforgely.beeproductive.domain.model.OfferLoad
 import com.devforgely.beeproductive.domain.model.RepairOutcome
@@ -44,10 +44,28 @@ class HiveViewModel @Inject constructor(
         onDone(repository.completeHabit(id))
     }
 
-    fun renameHabit(id: Long, title: String) = launch { repository.renameHabit(id, title) }
+    fun undoCompleteHabit(id: Long, ledgerId: Long = 0, onDone: (Boolean) -> Unit = {}) = launch {
+        onDone(repository.undoCompleteHabit(id, ledgerId))
+    }
 
-    fun addHabit(title: String, onDone: (HabitAddResult) -> Unit = {}) = launch {
-        onDone(repository.addHabit(title))
+    fun setGoalOfDay(id: Long) = launch { repository.setGoalOfDay(id) }
+
+    fun skipHabit(id: Long, onDone: (Boolean) -> Unit = {}) = launch {
+        onDone(repository.skipHabit(id))
+    }
+
+    fun undoSkipHabit(id: Long) = launch { repository.undoSkipHabit(id) }
+
+    fun snoozeHabit(id: Long) = launch { repository.snoozeHabit(id) }
+
+    fun deleteHabit(id: Long, onDone: (Boolean) -> Unit = {}) = launch {
+        onDone(repository.deleteHabit(id))
+    }
+
+    fun restoreHabit(id: Long) = launch { repository.restoreHabit(id) }
+
+    fun saveGoal(id: Long, draft: GoalDraft, onDone: (Boolean) -> Unit = {}) = launch {
+        onDone(repository.saveGoal(id, draft))
     }
 
     fun reorderHabits(orderedIds: List<Long>) = launch { repository.reorderHabits(orderedIds) }

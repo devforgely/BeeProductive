@@ -87,8 +87,6 @@ import com.devforgely.beeproductive.ui.HiveViewModel
 
 private val PassportPaper = Cream
 private val DescriptionInk = Color(0xFFC6A27A)
-private val PassportTab = Color(0xFF8C6239)
-private val PassportTabDeep = Color(0xFF6A3E10)
 private val PassportHeart = Color(0xFFE2556A)
 private val PassportWindow = Color(0xFFF6E4C0)
 private val CardShape = RoundedCornerShape(32.dp)
@@ -312,8 +310,8 @@ private fun PassportRibbon(modifier: Modifier = Modifier) {
             .height(20.dp)
             .clip(RoundedCornerShape(topStart = 9.dp, topEnd = 9.dp)),
     ) {
-        Box(Modifier.weight(1f).fillMaxWidth().background(PassportTab))
-        Box(Modifier.height(5.dp).fillMaxWidth().background(PassportTabDeep))
+        Box(Modifier.weight(1f).fillMaxWidth().background(WaxShadow))
+        Box(Modifier.height(5.dp).fillMaxWidth().background(HiveInk))
     }
 }
 
@@ -406,12 +404,12 @@ private fun PassportPageButton(
 ) {
     val shape = RoundedCornerShape(12.dp)
     val fill by animateColorAsState(
-        targetValue = if (selected) PassportTab else Color.Transparent,
+        targetValue = if (selected) WaxShadow else Color.Transparent,
         animationSpec = tween(180, easing = FastOutSlowInEasing),
         label = "passport-fill",
     )
     val line by animateColorAsState(
-        targetValue = if (selected) PassportTabDeep else DescriptionInk.copy(alpha = 0.85f),
+        targetValue = if (selected) HiveInk else DescriptionInk.copy(alpha = 0.85f),
         animationSpec = tween(180, easing = FastOutSlowInEasing),
         label = "passport-line",
     )

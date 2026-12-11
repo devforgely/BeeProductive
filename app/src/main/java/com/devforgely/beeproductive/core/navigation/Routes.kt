@@ -13,10 +13,13 @@ object Routes {
     const val FOCUS = "focus"
     const val CELEBRATION = "celebration/{honey}/{cells}"
     const val SETTINGS = "settings"
+    const val GOAL = "goal/{habitId}/{slot}"
 
     val tabs = setOf(HOME, QUESTS, HIVE, SHOP, BEE)
 
     fun quest(area: String) = "quest/$area"
 
     fun celebration(honey: Int, cells: Int) = "celebration/$honey/$cells"
+
+    fun goal(habitId: Long, slot: String) = "goal/$habitId/$slot"
 }

@@ -87,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.devforgely.beeproductive.R
+import com.devforgely.beeproductive.core.theme.HiveInk
 import com.devforgely.beeproductive.core.theme.RubikFontFamily
 import com.devforgely.beeproductive.domain.model.HoneyRules
 import com.devforgely.beeproductive.domain.model.LifeArea
@@ -142,7 +143,7 @@ private val FocusPalette = FocusColors(
     timer = Color.White,
     footer = Color.White.copy(alpha = 0.94f),
     chip = Color.White,
-    chipInk = Color(0xFF6A3E10),
+    chipInk = HiveInk,
     button = Color(0xFFFFF8EE),
     buttonInk = Color(0xFFE09416),
 )

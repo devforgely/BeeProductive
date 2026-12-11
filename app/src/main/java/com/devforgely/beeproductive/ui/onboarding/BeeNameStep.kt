@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.devforgely.beeproductive.core.components.NameField
 import com.devforgely.beeproductive.core.components.SolidButton
+import com.devforgely.beeproductive.core.theme.Charcoal
+import com.devforgely.beeproductive.core.theme.MutedGray
 import com.devforgely.beeproductive.core.theme.RubikFontFamily
 
 private val ShuffleGray = Color(0xFFE4E4E8)
@@ -28,7 +30,7 @@ internal fun BeeNameStep(viewModel: OnboardingViewModel) {
         Spacer(Modifier.height(16.dp))
         Text(
             text = "What do you want to name your bee?",
-            color = WelcomeInk,
+            color = Charcoal,
             fontFamily = RubikFontFamily,
             fontSize = 26.sp,
             fontWeight = FontWeight.W800,
@@ -37,7 +39,7 @@ internal fun BeeNameStep(viewModel: OnboardingViewModel) {
         Spacer(Modifier.height(8.dp))
         Text(
             text = "you can change this later",
-            color = WelcomeMuted,
+            color = MutedGray,
             fontFamily = RubikFontFamily,
             fontSize = 15.sp,
             fontWeight = FontWeight.W800,
@@ -62,7 +64,7 @@ internal fun BeeNameStep(viewModel: OnboardingViewModel) {
                 modifier = Modifier.weight(1f),
                 containerColor = ShuffleGray,
                 shadowColor = ShuffleGrayShadow,
-                contentColor = WelcomeInk,
+                contentColor = Charcoal,
             )
             SolidButton(
                 text = "Next",

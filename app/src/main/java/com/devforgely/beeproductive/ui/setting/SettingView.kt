@@ -58,6 +58,8 @@ import com.devforgely.beeproductive.core.theme.SupporterPurple
 import com.devforgely.beeproductive.core.theme.SupporterPurpleDeep
 import com.devforgely.beeproductive.core.theme.Sky
 import com.devforgely.beeproductive.core.theme.SkyDeep
+import com.devforgely.beeproductive.core.theme.Stone
+import com.devforgely.beeproductive.core.theme.WaxPaper
 import com.devforgely.beeproductive.ui.HiveViewModel
 import com.devforgely.beeproductive.ui.common.HiveBackButton
 import com.devforgely.beeproductive.ui.common.PaperPage
@@ -65,7 +67,6 @@ import com.devforgely.beeproductive.ui.common.PaperPage
 private val SettingsGroupShape = RoundedCornerShape(22.dp)
 private val SettingsIconShape = RoundedCornerShape(10.dp)
 private val SettingsShadow = Color.Black.copy(alpha = 0.08f)
-private val SettingsDivider = Color(0xFFF0E4C8)
 private val SupporterBannerShape = RoundedCornerShape(20.dp)
 
 @Composable
@@ -325,7 +326,7 @@ private fun SettingsToggleRow(
                 checkedTrackColor = SkyDeep,
                 checkedBorderColor = Color.Transparent,
                 uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = Color(0xFFD8D0C6),
+                uncheckedTrackColor = Stone,
                 uncheckedBorderColor = Color.Transparent,
             ),
         )
@@ -354,6 +355,6 @@ private fun SettingsRowIcon(icon: Int, tint: Color, background: Color) {
 private fun SettingsRowDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(start = 60.dp, end = 12.dp),
-        color = SettingsDivider,
+        color = WaxPaper,
     )
 }

@@ -40,6 +40,47 @@ data class HabitItem(
     val area: LifeArea,
     val active: Boolean,
     val doneToday: Boolean,
+    val timeSlot: HabitTimeSlot = HabitTimeSlot.ANYTIME,
+    val goalOfDay: Boolean = false,
+    val skippedToday: Boolean = false,
+    val snoozeUntil: Long? = null,
+    val repeat: HabitRepeat = HabitRepeat.DAILY,
+    val scheduledDate: LocalDate? = null,
+    val notify: Boolean = false,
+    val keepUntilComplete: Boolean = false,
+    val timesPerDay: Int = 1,
+    val completionsToday: Int = 0,
+    val iconKey: String? = null,
+)
+
+fun dueOn(
+    repeat: HabitRepeat,
+    scheduledDate: LocalDate?,
+    keepUntilComplete: Boolean,
+    today: LocalDate,
+): Boolean {
+    if (keepUntilComplete) return true
+    val date = scheduledDate ?: today
+    return when (repeat) {
+        HabitRepeat.DAILY -> true
+        HabitRepeat.WEEKLY -> date.dayOfWeek == today.dayOfWeek
+        HabitRepeat.NONE -> date == today
+    }
+}
+
+fun HabitItem.dueOn(today: LocalDate): Boolean = dueOn(repeat, scheduledDate, keepUntilComplete, today)
+
+data class GoalDraft(
+    val title: String,
+    val description: String,
+    val area: LifeArea,
+    val timeSlot: HabitTimeSlot,
+    val scheduledDate: LocalDate,
+    val repeat: HabitRepeat,
+    val notify: Boolean,
+    val keepUntilComplete: Boolean,
+    val timesPerDay: Int,
+    val iconKey: String? = null,
 )
 
 data class ForageItem(
@@ -83,7 +124,7 @@ data class HiveSnapshot(
     val todayHoney: Int
         get() {
             val id = cycle?.id ?: return 0
-            return honeyLedger.filter { it.cycleId == id && it.day == today && it.amount > 0 }.sumOf { it.amount }
+            return honeyLedger.filter { it.cycleId == id && it.day == today }.sumOf { it.amount }.coerceAtLeast(0)
         }
     val cells: List<CellVisual>
         get() = cycle?.let { CombModel.cells(earnedThisCycle, it.stage) }.orEmpty()
@@ -167,6 +208,8 @@ data class GoalCompletion(
     val honey: Int = 0,
     val cells: Int = 0,
     val celebrate: Boolean = false,
+    val ledgerId: Long = 0,
+    val finished: Boolean = false,
 )
 
 data class SupportOffer(
@@ -180,11 +223,6 @@ sealed interface OfferLoad {
     data object Loading : OfferLoad
     data class Ready(val tiers: List<SupportOffer>) : OfferLoad
     data class Unavailable(val message: String) : OfferLoad
-}
-
-sealed interface HabitAddResult {
-    data object Added : HabitAddResult
-    data object NoCycle : HabitAddResult
 }
 
 sealed interface RepairOutcome {

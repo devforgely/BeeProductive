@@ -6,9 +6,12 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.devforgely.beeproductive.data.local.dao.HiveDao
 import com.devforgely.beeproductive.data.repository.UserPreferencesRepository
+import com.devforgely.beeproductive.domain.model.HabitRepeat
+import com.devforgely.beeproductive.domain.model.dueOn
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.first
+import java.time.LocalDate
 
 @HiltWorker
 class HiveNotificationWorker @AssistedInject constructor(
@@ -21,9 +24,20 @@ class HiveNotificationWorker @AssistedInject constructor(
     override suspend fun doWork(): Result {
         val prefs = preferences.prefs.first()
         val name = dao.bee()?.name ?: "Your bee"
+        val today = LocalDate.now()
+        val goals = dao.notifyHabits().filter { habit ->
+            val repeat = runCatching { HabitRepeat.valueOf(habit.repeat) }.getOrDefault(HabitRepeat.DAILY)
+            val date = habit.scheduledDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            dueOn(
+                repeat = repeat,
+                scheduledDate = date,
+                keepUntilComplete = habit.keepUntilComplete,
+                today = today,
+            )
+        }.map { it.title }
         when (inputData.getString(KIND)) {
-            KIND_MORNING -> if (prefs.morningNotes) notifier.morning(name)
-            KIND_EVENING -> if (prefs.eveningNotes) notifier.evening(name)
+            KIND_MORNING -> if (prefs.morningNotes) notifier.morning(name, goals)
+            KIND_EVENING -> if (prefs.eveningNotes) notifier.evening(name, goals)
         }
         return Result.success()
     }

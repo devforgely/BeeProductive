@@ -39,12 +39,15 @@ import com.devforgely.beeproductive.core.navigation.Routes
 import com.devforgely.beeproductive.core.navigation.hiveTabBarBodyHeight
 import com.devforgely.beeproductive.core.theme.BeeProductiveTheme
 import com.devforgely.beeproductive.core.theme.HiveBackdrop
+import com.devforgely.beeproductive.core.theme.HiveFloor
 import com.devforgely.beeproductive.core.theme.SettingsBackground
 import com.devforgely.beeproductive.core.theme.SupporterPurple
 import com.devforgely.beeproductive.ui.bee.BeeView
 import com.devforgely.beeproductive.ui.calendar.CalendarView
 import com.devforgely.beeproductive.ui.celebrate.CelebrationView
 import com.devforgely.beeproductive.ui.focus.FocusView
+import com.devforgely.beeproductive.domain.model.HabitTimeSlot
+import com.devforgely.beeproductive.ui.goal.GoalEditorView
 import com.devforgely.beeproductive.ui.hive.HiveView
 import com.devforgely.beeproductive.ui.home.HomeView
 import com.devforgely.beeproductive.ui.onboarding.OnboardingView
@@ -127,6 +130,12 @@ private fun HiveNavHost(startRoute: String) {
                                 onCelebrate = { honey, cells ->
                                     nav.navigate(Routes.celebration(honey, cells))
                                 },
+                                onEditGoal = { id ->
+                                    nav.navigate(Routes.goal(id, HabitTimeSlot.ANYTIME.name))
+                                },
+                                onCreateGoal = { slot ->
+                                    nav.navigate(Routes.goal(0, slot.name))
+                                },
                             )
                         }
                     }
@@ -191,6 +200,25 @@ private fun HiveNavHost(startRoute: String) {
                             SettingView(
                                 onBack = { nav.popBackStack() },
                                 onSupport = openSupporter,
+                            )
+                        }
+                    }
+                    composable(
+                        route = Routes.GOAL,
+                        arguments = listOf(
+                            navArgument("habitId") { type = NavType.LongType },
+                            navArgument("slot") { type = NavType.StringType },
+                        ),
+                    ) { backStack ->
+                        val habitId = backStack.arguments?.getLong("habitId") ?: 0L
+                        val slot = runCatching {
+                            HabitTimeSlot.valueOf(backStack.arguments?.getString("slot").orEmpty())
+                        }.getOrDefault(HabitTimeSlot.ANYTIME)
+                        InsetPage(navigationBar = false, background = SolidColor(HiveFloor)) {
+                            GoalEditorView(
+                                habitId = habitId,
+                                initialSlot = slot,
+                                onClose = { nav.popBackStack() },
                             )
                         }
                     }
