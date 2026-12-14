@@ -1,7 +1,14 @@
 package com.devforgely.beeproductive.ui.goal
 
+import android.Manifest
 import android.app.DatePickerDialog
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,6 +39,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -52,8 +60,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.devforgely.beeproductive.R
 import com.devforgely.beeproductive.core.components.SolidButton
 import com.devforgely.beeproductive.core.theme.HiveFloor
@@ -99,6 +112,42 @@ fun GoalEditorView(
     var detailed by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf<GoalMenu?>(null) }
     val context = LocalContext.current
+    var notifyPrompt by remember { mutableStateOf(false) }
+    var notifyBlocked by remember { mutableStateOf(false) }
+    var awaitingSettings by remember { mutableStateOf(false) }
+    val notifyPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted || notificationsAllowed(context)) {
+            draft = draft?.copy(notify = true)
+            notifyBlocked = false
+        } else {
+            notifyBlocked = true
+        }
+    }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, awaitingSettings) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && awaitingSettings && notificationsAllowed(context)) {
+                draft = draft?.copy(notify = true)
+                awaitingSettings = false
+                notifyBlocked = false
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    fun setNotify(enabled: Boolean) {
+        if (!enabled) {
+            draft = draft?.copy(notify = false)
+            return
+        }
+        if (notificationsAllowed(context)) {
+            draft = draft?.copy(notify = true)
+        } else {
+            notifyPrompt = true
+        }
+    }
     LaunchedEffect(habitId, snapshot.habits, snapshot.cycle) {
         if (draft != null) return@LaunchedEffect
         val today = snapshot.today
@@ -184,6 +233,7 @@ fun GoalEditorView(
                                 },
                                 onTime = { menu = GoalMenu.TIME },
                                 onRepeat = { menu = GoalMenu.REPEAT },
+                                onNotify = { setNotify(it) },
                             )
                             Spacer(Modifier.height(16.dp))
                         }
@@ -294,6 +344,52 @@ fun GoalEditorView(
             )
         }
     }
+    if (notifyPrompt) {
+        AlertDialog(
+            onDismissRequest = { notifyPrompt = false },
+            title = { Text("Notify you about this goal?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text("Bee Productive can nudge you at the date and time you picked.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        notifyPrompt = false
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else if (notificationsAllowed(context)) {
+                            draft = draft?.copy(notify = true)
+                        } else {
+                            notifyBlocked = true
+                        }
+                    },
+                ) { Text("Allow") }
+            },
+            dismissButton = {
+                TextButton(onClick = { notifyPrompt = false }) { Text("Not now") }
+            },
+        )
+    }
+    if (notifyBlocked) {
+        AlertDialog(
+            onDismissRequest = { notifyBlocked = false },
+            title = { Text("Notifications are off", fontWeight = FontWeight.Bold) },
+            text = {
+                Text("Turn them on in system settings so this goal can nudge you at the chosen time.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        awaitingSettings = true
+                        openAppNotificationSettings(context)
+                    },
+                ) { Text("Open settings") }
+            },
+            dismissButton = {
+                TextButton(onClick = { notifyBlocked = false }) { Text("Not now") }
+            },
+        )
+    }
 }
 
 @Composable
@@ -402,6 +498,7 @@ private fun DetailedGoal(
     onDate: () -> Unit,
     onTime: () -> Unit,
     onRepeat: () -> Unit,
+    onNotify: (Boolean) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         AreaIcon(draft.area, draft.iconKey, onIcon)
@@ -420,18 +517,28 @@ private fun DetailedGoal(
         DetailCard {
             SettingRow(R.drawable.ic_plus, draft.area.label, onArea, showChevron = true)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            DetailCard(Modifier.weight(1f)) {
-                CaptionValue(R.drawable.ic_calendar, "Date", longDate(draft.scheduledDate, today), onDate)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DetailCard(Modifier.weight(1.2f), horizontalPadding = 12.dp) {
+                CaptionValue(
+                    icon = R.drawable.ic_calendar,
+                    caption = "Date",
+                    value = longDate(draft.scheduledDate, today),
+                    onClick = onDate,
+                    compact = true,
+                )
             }
-            DetailCard(Modifier.weight(1f)) {
-                CaptionValue(R.drawable.ic_calendar, "Time", draft.timeSlot.label, onTime)
+            DetailCard(Modifier.weight(0.95f), horizontalPadding = 12.dp) {
+                CaptionValue(
+                    icon = R.drawable.ic_calendar,
+                    caption = "Time",
+                    value = draft.timeSlot.compactLabel,
+                    onClick = onTime,
+                    compact = true,
+                )
             }
         }
         DetailCard {
-            SwitchRow(R.drawable.ic_notifications, "Notify me", draft.notify) {
-                onChange(draft.copy(notify = it))
-            }
+            SwitchRow(R.drawable.ic_notifications, "Notify me", draft.notify, onNotify)
         }
         DetailCard {
             CaptionValue(R.drawable.ic_refresh, "Repeat", draft.repeat.label, onRepeat, showChevron = true)
@@ -448,14 +555,18 @@ private fun DetailedGoal(
 }
 
 @Composable
-private fun DetailCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun DetailCard(
+    modifier: Modifier = Modifier,
+    horizontalPadding: Dp = 16.dp,
+    content: @Composable () -> Unit,
+) {
     Column(
         modifier
             .fillMaxWidth()
             .clip(DetailCardShape)
             .border(1.5.dp, SheetLine, DetailCardShape)
             .background(Color.White)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = horizontalPadding, vertical = 14.dp),
     ) { content() }
 }
 
@@ -587,6 +698,7 @@ private fun CaptionValue(
     value: String,
     onClick: () -> Unit,
     showChevron: Boolean = false,
+    compact: Boolean = false,
 ) {
     Row(
         Modifier
@@ -594,8 +706,8 @@ private fun CaptionValue(
             .clickable(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconBadge(icon)
-        Spacer(Modifier.width(12.dp))
+        IconBadge(icon, size = if (compact) 28.dp else 36.dp)
+        Spacer(Modifier.width(if (compact) 8.dp else 12.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 text = caption.uppercase(),
@@ -609,6 +721,7 @@ private fun CaptionValue(
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                softWrap = false,
             )
         }
         if (showChevron) {
@@ -721,10 +834,10 @@ private fun StepperIcon(
 }
 
 @Composable
-private fun IconBadge(icon: Int) {
+private fun IconBadge(icon: Int, size: Dp = 36.dp) {
     Box(
         Modifier
-            .size(36.dp)
+            .size(size)
             .clip(CircleShape)
             .background(HiveFloorLight.copy(alpha = 0.7f)),
         contentAlignment = Alignment.Center,
@@ -733,7 +846,7 @@ private fun IconBadge(icon: Int) {
             painter = painterResource(icon),
             contentDescription = null,
             colorFilter = ColorFilter.tint(HiveFloorDeep),
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(if (size <= 28.dp) 16.dp else 20.dp),
         )
     }
 }
@@ -802,6 +915,24 @@ private fun ChoiceDialog(
     )
 }
 
+private fun notificationsAllowed(context: Context): Boolean {
+    if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
+    return ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.POST_NOTIFICATIONS,
+    ) == PackageManager.PERMISSION_GRANTED
+}
+
+private fun openAppNotificationSettings(context: Context) {
+    context.startActivity(
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        },
+    )
+}
+
 private fun pickDate(context: Context, current: LocalDate, onPick: (LocalDate) -> Unit) {
     DatePickerDialog(
         context,
@@ -817,13 +948,24 @@ private fun String.limitLines(max: Int): String {
     return if (lines.size <= max) this else lines.take(max).joinToString("\n")
 }
 
+private val HabitTimeSlot.compactLabel: String
+    get() = when (this) {
+        HabitTimeSlot.START_OF_DAY -> "Start"
+        HabitTimeSlot.END_OF_DAY -> "End"
+        else -> label
+    }
+
 private val DayFormat = DateTimeFormatter.ofPattern("MMM d")
+private val WeekdayDateFormat = DateTimeFormatter.ofPattern("EEE, MMM d")
 
 private fun shortDate(date: LocalDate, today: LocalDate): String {
     return if (date == today) "Today" else date.format(DayFormat)
 }
 
 private fun longDate(date: LocalDate, today: LocalDate): String {
-    val formatted = date.format(DayFormat)
-    return if (date == today) "Today, $formatted" else formatted
+    return if (date == today) {
+        "Today, ${date.format(DayFormat)}"
+    } else {
+        date.format(WeekdayDateFormat)
+    }
 }

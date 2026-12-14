@@ -162,8 +162,8 @@ class HiveRepository @Inject constructor(
         if (finished && (entity.keepUntilComplete || repeat == HabitRepeat.NONE)) {
             dao.retireHabit(habitId)
         }
+        notifications.syncGoalReminder(habitId)
         val snap = observe().first()
-        if (finished) maybeRecordForage(cycle.id, today, snap)
         val habit = snap.habits.firstOrNull { it.id == habitId }
         val due = snap.activeHabits.filter { it.dueOn(snap.today) }
         val areaGoals = due.filter { it.area == (habit?.area ?: due.firstOrNull()?.area) }
@@ -197,6 +197,7 @@ class HiveRepository @Inject constructor(
                 }
             }
             dao.restoreHabit(habitId)
+            notifications.syncGoalReminder(habitId)
         }
         return true
     }
@@ -209,7 +210,7 @@ class HiveRepository @Inject constructor(
         val times = draft.timesPerDay.coerceIn(1, 10)
         val date = draft.scheduledDate.toString()
         if (habitId <= 0) {
-            dao.insertHabit(
+            val id = dao.insertHabit(
                 HabitEntity(
                     cycleId = cycle.id,
                     title = cleaned,
@@ -226,6 +227,7 @@ class HiveRepository @Inject constructor(
                     iconKey = LifeAreaIcons.resolved(draft.area, draft.iconKey),
                 ),
             )
+            notifications.syncGoalReminder(id)
             return true
         }
         if (dao.habit(habitId) == null) return false
@@ -242,6 +244,7 @@ class HiveRepository @Inject constructor(
             timesPerDay = times,
             iconKey = LifeAreaIcons.resolved(draft.area, draft.iconKey),
         )
+        notifications.syncGoalReminder(habitId)
         return true
     }
 
@@ -283,21 +286,29 @@ class HiveRepository @Inject constructor(
         return true
     }
 
-    suspend fun snoozeHabit(habitId: Long) {
+    suspend fun snoozeHabit(habitId: Long): Long? {
+        val previous = dao.habit(habitId)?.snoozeUntil
         val zone = ZoneId.systemDefault()
         val now = System.currentTimeMillis()
         val endOfDay = LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
         val until = minOf(now + SNOOZE_MILLIS, endOfDay).coerceAtLeast(now)
         dao.setSnoozeUntil(habitId, until)
+        return previous
+    }
+
+    suspend fun undoSnoozeHabit(habitId: Long, previousUntil: Long?) {
+        dao.setSnoozeUntil(habitId, previousUntil)
     }
 
     suspend fun deleteHabit(habitId: Long): Boolean {
         dao.retireHabit(habitId)
+        notifications.syncGoalReminder(habitId)
         return true
     }
 
     suspend fun restoreHabit(habitId: Long) {
         dao.restoreHabit(habitId)
+        notifications.syncGoalReminder(habitId)
     }
 
     suspend fun reorderHabits(orderedIds: List<Long>) {
@@ -311,7 +322,6 @@ class HiveRepository @Inject constructor(
         val today = LocalDate.now().toString()
         dao.insertFocusGrant(FocusGrantEntity(cycleId = cycle.id, day = today))
         grant(cycle.id, today, HoneyRules.FOCUS_HONEY, "focus")
-        maybeRecordForage(cycle.id, today, observe().first())
         return true
     }
 
@@ -487,18 +497,21 @@ class HiveRepository @Inject constructor(
         )
     }
 
-    private suspend fun maybeRecordForage(cycleId: Long, day: String, snapshot: HiveSnapshot) {
-        if (snapshot.energyShown < HoneyRules.ENERGY_CAP) return
-        if (dao.forageFor(cycleId, day) != null) return
+    suspend fun claimForage(): Boolean {
+        val snapshot = observe().first()
+        val cycle = snapshot.cycle ?: return false
+        if (snapshot.forageClaimedToday) return false
+        if (snapshot.energyShown < HoneyRules.ENERGY_CAP) return false
         dao.insertForage(
             ForageEntity(
-                cycleId = cycleId,
-                day = day,
+                cycleId = cycle.id,
+                day = snapshot.today.toString(),
                 rewardKind = "energy",
                 title = "Forage",
                 body = "",
             ),
         )
+        return true
     }
 }
 
@@ -601,9 +614,9 @@ private fun Header.toSnapshot(
                 iconKey = it.iconKey,
             )
         },
-        forages = forages.map {
-            ForageItem(day = LocalDate.parse(it.day))
-        },
+        forages = forages
+            .filter { cycle == null || it.cycleId == cycle.id }
+            .map { ForageItem(day = LocalDate.parse(it.day)) },
         honeyLedger = honeyLedger.map {
             HoneyLedgerItem(it.cycleId, LocalDate.parse(it.day), it.amount)
         },

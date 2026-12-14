@@ -84,6 +84,7 @@ import com.devforgely.beeproductive.domain.model.Cosmetic
 import com.devforgely.beeproductive.domain.model.CosmeticCatalog
 import com.devforgely.beeproductive.domain.model.CosmeticKind
 import com.devforgely.beeproductive.ui.HiveViewModel
+import com.devforgely.beeproductive.ui.common.forageLabel
 
 private val PassportPaper = Cream
 private val DescriptionInk = Color(0xFFC6A27A)
@@ -861,12 +862,6 @@ private fun passportGender(pronoun: String): String =
         .map { it.trim() }
         .filter { it.isNotEmpty() }
         .joinToString("/") { it.replaceFirstChar { char -> char.uppercase() } }
-
-private fun forageLabel(forages: Int): String = when (forages) {
-    0 -> "New to the hive"
-    1 -> "1st Forage"
-    else -> "$forages Forages"
-}
 
 private fun bondLabel(streak: Int): String = when {
     streak >= 21 -> "Besties"

@@ -593,7 +593,7 @@ private fun CrownBadge() {
         Image(
             painter = painterResource(R.drawable.ic_hive_crown),
             contentDescription = null,
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(26.dp),
         )
     }
 }

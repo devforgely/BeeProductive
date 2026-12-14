@@ -56,7 +56,13 @@ class HiveViewModel @Inject constructor(
 
     fun undoSkipHabit(id: Long) = launch { repository.undoSkipHabit(id) }
 
-    fun snoozeHabit(id: Long) = launch { repository.snoozeHabit(id) }
+    fun snoozeHabit(id: Long, onDone: (Long?) -> Unit = {}) = launch {
+        onDone(repository.snoozeHabit(id))
+    }
+
+    fun undoSnoozeHabit(id: Long, previousUntil: Long?) = launch {
+        repository.undoSnoozeHabit(id, previousUntil)
+    }
 
     fun deleteHabit(id: Long, onDone: (Boolean) -> Unit = {}) = launch {
         onDone(repository.deleteHabit(id))
@@ -73,6 +79,8 @@ class HiveViewModel @Inject constructor(
     fun grantFocusBlock(onGranted: (Boolean) -> Unit = {}) = launch {
         onGranted(repository.grantFocusBlock())
     }
+
+    fun claimForage() = launch { repository.claimForage() }
 
     fun repair(onResult: (RepairOutcome) -> Unit) = launch { onResult(repository.repairStreak()) }
 

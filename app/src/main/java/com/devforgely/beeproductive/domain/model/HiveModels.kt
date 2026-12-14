@@ -8,17 +8,27 @@ enum class LifeArea(val label: String) {
     REST("Rest"),
 }
 
-enum class HabitTimeSlot(val label: String) {
-    START_OF_DAY("Start of the day"),
-    MIDDAY("Midday"),
-    END_OF_DAY("End of the day"),
-    ANYTIME("Any time"),
+enum class HabitTimeSlot(val label: String, val reminderHour: Int) {
+    START_OF_DAY("Start of the day", 8),
+    MIDDAY("Midday", 12),
+    END_OF_DAY("End of the day", 20),
+    ANYTIME("Any time", 9),
 }
 
 enum class HabitRepeat(val label: String) {
     NONE("Does not repeat"),
     DAILY("Daily"),
     WEEKLY("Weekly"),
+    MONTHLY("Monthly"),
+    ;
+
+    val homeLabel: String
+        get() = when (this) {
+            NONE -> "does not repeat"
+            DAILY -> "daily"
+            WEEKLY -> "weekly"
+            MONTHLY -> "monthly"
+        }
 }
 
 enum class BeePersonality(val label: String, val blurb: String) {

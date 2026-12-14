@@ -178,7 +178,9 @@ private fun HiveNavHost(startRoute: String) {
                         }
                     }
                     composable(Routes.CALENDAR) {
-                        InsetPage { CalendarView(onBack = { nav.popBackStack() }) }
+                        InsetPage(statusBar = false, navigationBar = false) {
+                            CalendarView(onBack = { nav.popBackStack() })
+                        }
                     }
                     composable(Routes.FOCUS) { FocusView(onBack = { nav.popBackStack() }) }
                     composable(

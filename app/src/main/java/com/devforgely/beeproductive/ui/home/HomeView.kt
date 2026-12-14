@@ -1,6 +1,7 @@
 package com.devforgely.beeproductive.ui.home
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -39,6 +41,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -46,6 +49,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
@@ -59,8 +63,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,8 +78,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.devforgely.beeproductive.R
-import com.devforgely.beeproductive.core.components.SoftCard
 import com.devforgely.beeproductive.core.components.SolidButton
 import com.devforgely.beeproductive.core.theme.Amber
 import com.devforgely.beeproductive.core.theme.CombLine
@@ -99,6 +107,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 private val GoalShape = RoundedCornerShape(18.dp)
 private val PaperShadow = WaxShadow.copy(alpha = 0.16f)
@@ -131,6 +140,14 @@ private sealed interface HomeUndo {
 
     data class Delete(override val habitId: Long, override val title: String) : HomeUndo {
         override val message: String get() = "$title removed"
+    }
+
+    data class Snooze(
+        override val habitId: Long,
+        override val title: String,
+        val previousUntil: Long?,
+    ) : HomeUndo {
+        override val message: String get() = "$title snoozed"
     }
 }
 
@@ -166,6 +183,13 @@ fun HomeView(
         if (wait > 0) delay(wait.milliseconds)
         nowMillis = System.currentTimeMillis()
     }
+    LaunchedEffect(snapshot.forageClaimedToday) {
+        if (!snapshot.forageClaimedToday) return@LaunchedEffect
+        while (true) {
+            nowMillis = System.currentTimeMillis()
+            delay(1.seconds)
+        }
+    }
     val listed = allGoals.filter { it.dueOn(snapshot.today) && it.id !in pendingDeleteIds }
     val goals = listed.filter { habit ->
         !habit.doneToday &&
@@ -187,6 +211,27 @@ fun HomeView(
     var undoToast by remember { mutableStateOf<HomeUndo?>(null) }
     var shownUndoToast by remember { mutableStateOf<HomeUndo?>(null) }
     var pendingCelebrate by remember { mutableStateOf<GoalCompletion?>(null) }
+    var energyCelebrateLocked by remember { mutableStateOf(false) }
+    var homeResumed by remember { mutableStateOf(true) }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { source, _ ->
+            homeResumed = source.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    fun celebrateFilledEnergy() {
+        if (energyCelebrateLocked) return
+        if (snapshot.energyShown < HoneyRules.ENERGY_CAP) return
+        energyCelebrateLocked = true
+        pendingCelebrate = null
+        onCelebrate(HoneyRules.ENERGY_CAP, HoneyRules.cellsForHoney(HoneyRules.ENERGY_CAP))
+        viewModel.claimForage()
+    }
+    LaunchedEffect(snapshot.energyShown) {
+        if (snapshot.energyShown < HoneyRules.ENERGY_CAP) energyCelebrateLocked = false
+    }
     LaunchedEffect(undoToast) {
         val toast = undoToast
         if (toast != null) shownUndoToast = toast
@@ -196,7 +241,9 @@ fun HomeView(
         undoToast = null
         if (toast is HomeUndo.Complete) {
             pendingCelebrate?.let { result ->
-                if (result.celebrate) onCelebrate(result.honey, result.cells)
+                if (result.celebrate && snapshot.energyShown < HoneyRules.ENERGY_CAP) {
+                    onCelebrate(result.honey, result.cells)
+                }
             }
             pendingCelebrate = null
         }
@@ -271,17 +318,21 @@ fun HomeView(
             item(key = "energy") {
                 EnergyCard(
                     current = snapshot.energyShown,
-                    cap = HoneyRules.ENERGY_CAP,
                     forageNumber = snapshot.forages.size + 1,
+                    forageClaimedToday = snapshot.forageClaimedToday,
+                    unlockAtMillis = nextForageUnlockMillis(snapshot.today),
+                    nowMillis = nowMillis,
+                    fillReady = homeResumed && undoToast == null,
+                    onFilled = { celebrateFilledEnergy() },
                 )
             }
             item(key = "collect-space") { Spacer(Modifier.height(22.dp)) }
             item(key = "collect") {
-                HoneyPillButton(text = "Start collecting", onClick = onFocus)
+                HoneyPillButton(text = "Start Focus", onClick = onFocus)
             }
             item(key = "goals-header-space") { Spacer(Modifier.height(18.dp)) }
             item(key = "goals-header") {
-                if (!dayComplete) {
+                if (!dayComplete && goals.isNotEmpty()) {
                     GoalsHeader(
                         remaining = goals.size,
                         onCalendar = onCalendar,
@@ -290,24 +341,8 @@ fun HomeView(
             }
             item(key = "goals-list") {
                 Column(Modifier.padding(top = 8.dp)) {
-                    if (snapshot.cycle == null && allGoals.isEmpty()) {
-                        SoftCard {
-                            Text(
-                                "Your goals will land here once the hive is built.",
-                                color = InkSoft,
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                        }
-                    } else if (dayComplete) {
+                    if (dayComplete || goals.isEmpty()) {
                         GoalsComplete(onAdd = { onCreateGoal(HabitTimeSlot.ANYTIME) })
-                    } else if (goals.isEmpty()) {
-                        SoftCard {
-                            Text(
-                                if (stillOpen) "Nothing left to do right now." else "All goals are done for today.",
-                                color = InkSoft,
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                        }
                     } else {
                         val pinned = goals.firstOrNull { it.goalOfDay }
                         if (pinned != null) {
@@ -420,6 +455,11 @@ fun HomeView(
                                 pendingDeleteIds = pendingDeleteIds - toast.habitId
                                 viewModel.restoreHabit(toast.habitId)
                             }
+                            is HomeUndo.Snooze -> {
+                                undoToast = null
+                                pendingSnoozeIds = pendingSnoozeIds - toast.habitId
+                                viewModel.undoSnoozeHabit(toast.habitId, toast.previousUntil)
+                            }
                         }
                     },
                 )
@@ -475,7 +515,10 @@ fun HomeView(
                 onSnooze = {
                     actionHabitId = null
                     pendingSnoozeIds = pendingSnoozeIds + habit.id
-                    viewModel.snoozeHabit(habit.id)
+                    viewModel.snoozeHabit(habit.id) { previousUntil ->
+                        releaseCelebration()
+                        undoToast = HomeUndo.Snooze(habit.id, habit.title, previousUntil)
+                    }
                 },
             )
         }
@@ -675,8 +718,31 @@ private fun GoalGroupHeader(
 }
 
 @Composable
-private fun EnergyCard(current: Int, cap: Int, forageNumber: Int) {
-    val fraction = if (cap == 0) 0f else (current.toFloat() / cap).coerceIn(0f, 1f)
+private fun EnergyCard(
+    current: Int,
+    forageNumber: Int,
+    forageClaimedToday: Boolean,
+    unlockAtMillis: Long,
+    nowMillis: Long,
+    fillReady: Boolean,
+    onFilled: () -> Unit,
+) {
+    val cap = HoneyRules.ENERGY_CAP
+    val remaining = (unlockAtMillis - nowMillis).coerceAtLeast(0L)
+    val showTimer = forageClaimedToday && remaining > 0L
+    val target = (current.toFloat() / cap).coerceIn(0f, 1f)
+    val latestOnFilled by rememberUpdatedState(onFilled)
+    val fraction by animateFloatAsState(
+        targetValue = if (showTimer) 0f else target,
+        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+        label = "energy-fill",
+    )
+    LaunchedEffect(current, cap, fraction, fillReady, showTimer) {
+        if (showTimer || !fillReady) return@LaunchedEffect
+        if (cap !in 1..current || fraction < 0.995f) return@LaunchedEffect
+        delay(220.milliseconds)
+        latestOnFilled()
+    }
     Row(
         Modifier
             .fillMaxWidth()
@@ -701,52 +767,94 @@ private fun EnergyCard(current: Int, cap: Int, forageNumber: Int) {
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(8.dp))
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(26.dp)
-                    .clip(EnergyBarShape)
-                    .background(Color.White)
-                    .padding(3.dp),
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxWidth(fraction)
-                        .fillMaxHeight()
-                        .clip(EnergyBarShape)
-                        .background(HiveFloorDeep),
-                ) {
-                    Box(
-                        Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth()
-                            .padding(start = 8.dp, end = 8.dp, top = 4.dp)
-                            .height(3.5.dp)
-                            .clip(EnergyBarShape)
-                            .background(Color.White.copy(alpha = 0.3f)),
-                    )
+            Crossfade(
+                targetState = showTimer,
+                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                label = "energy-meter",
+            ) { timer ->
+                if (timer) {
+                    ForageUnlockTimer(remainingMillis = remaining)
+                } else {
+                    EnergyBar(fraction = fraction, current = current)
                 }
-                Text(
-                    text = "$current / $cap",
-                    color = HiveInk,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 10.dp),
-                )
             }
         }
     }
 }
 
-private fun Modifier.bleed(horizontal: Dp) = layout { measurable, constraints ->
-    val extra = horizontal.roundToPx()
-    val full = constraints.maxWidth + extra * 2
-    val placeable = measurable.measure(constraints.copy(minWidth = full, maxWidth = full))
-    layout(constraints.maxWidth, placeable.height) {
-        placeable.placeRelative(-extra, 0)
+@Composable
+private fun EnergyBar(fraction: Float, current: Int) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(26.dp)
+            .clip(EnergyBarShape)
+            .background(Color.White)
+            .padding(3.dp),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth(fraction)
+                .fillMaxHeight()
+                .clip(EnergyBarShape)
+                .background(HiveFloorDeep),
+        ) {
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .padding(start = 8.dp, end = 8.dp, top = 4.dp)
+                    .height(3.5.dp)
+                    .clip(EnergyBarShape)
+                    .background(Color.White.copy(alpha = 0.3f)),
+            )
+        }
+        Text(
+            text = "$current / ${HoneyRules.ENERGY_CAP}",
+            color = HiveInk,
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 10.dp),
+        )
     }
+}
+
+@Composable
+private fun ForageUnlockTimer(remainingMillis: Long) {
+    val clock = formatUnlockCountdown(remainingMillis)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(26.dp)
+            .clip(EnergyBarShape)
+            .background(Color.White)
+            .semantics { contentDescription = "Next forage unlocks in $clock" }
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = clock,
+            color = HiveInk,
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.labelLarge,
+            textAlign = TextAlign.Center,
+            fontFamily = RubikFontFamily,
+        )
+    }
+}
+
+private fun nextForageUnlockMillis(today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Long {
+    return today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+}
+
+private fun formatUnlockCountdown(remainingMillis: Long): String {
+    val total = (remainingMillis / 1000L).coerceAtLeast(0L)
+    val hours = total / 3600
+    val minutes = (total % 3600) / 60
+    val seconds = total % 60
+    return "%02d:%02d:%02d".format(hours, minutes, seconds)
 }
 
 private fun ordinal(n: Int): String {
@@ -758,6 +866,15 @@ private fun ordinal(n: Int): String {
         else -> "th"
     }
     return "$n$suffix"
+}
+
+private fun Modifier.bleed(horizontal: Dp) = layout { measurable, constraints ->
+    val extra = horizontal.roundToPx()
+    val full = constraints.maxWidth + extra * 2
+    val placeable = measurable.measure(constraints.copy(minWidth = full, maxWidth = full))
+    layout(constraints.maxWidth, placeable.height) {
+        placeable.placeRelative(-extra, 0)
+    }
 }
 
 @Composable
@@ -774,10 +891,12 @@ private fun GoalRow(
 ) {
     val visual = habitVisual(habit.area, habit.iconKey)
     var accumulated by remember(habit.id) { mutableFloatStateOf(0f) }
+    val measuredRowHeightPx = remember(habit.id) { mutableFloatStateOf(0f) }
     Row(
         modifier
             .fillMaxWidth()
-            .height(GoalRowHeight)
+            .onSizeChanged { measuredRowHeightPx.floatValue = it.height.toFloat() }
+            .heightIn(min = GoalRowHeight)
             .zIndex(if (dragging) 1f else 0f)
             .offset { IntOffset(0, if (dragging) accumulated.roundToInt() else 0) }
             .shadow(
@@ -789,7 +908,7 @@ private fun GoalRow(
             .clip(GoalShape)
             .background(Color.White)
             .border(1.dp, CombLine.copy(alpha = 0.28f), GoalShape)
-            .padding(start = 4.dp, end = 12.dp),
+            .padding(start = 4.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (reorderable) {
@@ -801,7 +920,6 @@ private fun GoalRow(
                     .width(12.dp)
                     .height(22.dp)
                     .pointerInput(habit.id) {
-                        val rowHeight = GoalRowHeight.toPx() + GoalRowGap.toPx()
                         detectDragGestures(
                             onDragStart = {
                                 accumulated = 0f
@@ -818,6 +936,9 @@ private fun GoalRow(
                             onDrag = { change, dragAmount ->
                                 change.consume()
                                 accumulated += dragAmount.y
+                                val rowHeight = measuredRowHeightPx.floatValue.let { height ->
+                                    (if (height > 0f) height else GoalRowHeight.toPx()) + GoalRowGap.toPx()
+                                }
                                 val steps = (accumulated / rowHeight).toInt()
                                 if (steps != 0) {
                                     onDrag(steps)
@@ -864,16 +985,17 @@ private fun GoalRow(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = Ink,
-                maxLines = 1,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
+            TimesTodayLabel(habit)
             if (habit.description.isNotBlank()) {
                 Text(
                     text = habit.description,
                     color = InkSoft,
                     style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Clip,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -891,6 +1013,36 @@ private fun GoalRow(
         )
         Spacer(Modifier.width(8.dp))
         GoalCheck(onComplete = onComplete)
+    }
+}
+
+@Composable
+private fun TimesTodayLabel(habit: HabitItem, compact: Boolean = true) {
+    val times = habit.timesPerDay.coerceAtLeast(1)
+    if (times <= 1) return
+    val done = habit.completionsToday.coerceIn(0, times)
+    val label = if (compact) "$done/$times" else "$done of $times"
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(top = if (compact) 2.dp else 8.dp),
+    ) {
+        Image(
+            painter = painterResource(R.drawable.ic_times),
+            contentDescription = null,
+            colorFilter = ColorFilter.tint(HiveFloorDeep),
+            modifier = Modifier.size(if (compact) 14.dp else 16.dp),
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = label,
+            color = HiveFloorDeep,
+            fontWeight = FontWeight.SemiBold,
+            style = if (compact) {
+                MaterialTheme.typography.bodySmall
+            } else {
+                MaterialTheme.typography.bodyMedium
+            },
+        )
     }
 }
 
@@ -1122,11 +1274,12 @@ private fun GoalActionCard(
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = "daily",
+                        text = habit.repeat.homeLabel,
                         color = InkSoft,
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
+                TimesTodayLabel(habit, compact = false)
             }
             Row(
                 Modifier.align(Alignment.TopEnd),

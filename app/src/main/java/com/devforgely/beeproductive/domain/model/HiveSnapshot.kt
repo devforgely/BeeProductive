@@ -61,10 +61,21 @@ fun dueOn(
 ): Boolean {
     if (keepUntilComplete) return true
     val date = scheduledDate ?: today
+    if (today.isBefore(date)) return false
     return when (repeat) {
+        HabitRepeat.NONE -> date == today
         HabitRepeat.DAILY -> true
         HabitRepeat.WEEKLY -> date.dayOfWeek == today.dayOfWeek
-        HabitRepeat.NONE -> date == today
+        HabitRepeat.MONTHLY -> monthlyDue(date, today)
+    }
+}
+
+private fun monthlyDue(start: LocalDate, today: LocalDate): Boolean {
+    val lastDay = today.lengthOfMonth()
+    return if (start.dayOfMonth <= lastDay) {
+        today.dayOfMonth == start.dayOfMonth
+    } else {
+        today.dayOfMonth == lastDay
     }
 }
 
@@ -129,13 +140,21 @@ data class HiveSnapshot(
     val cells: List<CellVisual>
         get() = cycle?.let { CombModel.cells(earnedThisCycle, it.stage) }.orEmpty()
 
+    val goalMetDays: Set<LocalDate>
+        get() = goalDays()
+
+    val streakDays: Set<LocalDate>
+        get() = goalDays() + repairedDays
+
     val streak: Int
         get() = StreakCalculator.current(today, goalDays(), repairedDays)
 
     val longestStreak: Int
-        get() = StreakCalculator.longest(goalDays() + repairedDays)
+        get() = StreakCalculator.longest(streakDays)
 
-    val energyShown: Int get() = todayHoney.coerceAtMost(HoneyRules.ENERGY_CAP)
+    val forageClaimedToday: Boolean get() = forages.any { it.day == today }
+
+    val energyShown: Int get() = HoneyRules.energyShown(todayHoney, forageClaimedToday)
 
     val daysInHive: Int
         get() {

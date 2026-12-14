@@ -14,12 +14,14 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -126,7 +128,7 @@ private fun CelebrationView(
     }
     val lift = with(LocalDensity.current) { 16.dp.toPx() }
 
-    Box(
+    BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .background(
@@ -138,13 +140,20 @@ private fun CelebrationView(
                 ),
             ),
     ) {
+        val tight = maxHeight < 640.dp
+        val compact = maxHeight < 720.dp
+        val titleSize = if (tight) 30.sp else 36.sp
+        val titleLine = if (tight) 36.sp else 42.sp
+        val topGap = if (tight) 8.dp else if (compact) 12.dp else 18.dp
+        val cardGap = if (tight) 8.dp else 14.dp
+        val buttonGap = if (tight) 10.dp else 18.dp
         Column(
             Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 22.dp)
-                .padding(top = 12.dp, bottom = 12.dp),
+                .padding(top = if (tight) 8.dp else 12.dp, bottom = if (tight) 8.dp else 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Reveal(
@@ -165,21 +174,23 @@ private fun CelebrationView(
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
                     letterSpacing = 0.6.sp,
+                    maxLines = 1,
                 )
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(topGap))
             Reveal(clock.value, start = 0.08f, span = 0.4f, lift = lift) {
                 Text(
                     text = "Sweet Success!",
                     color = TitleBrown,
                     fontFamily = RubikFontFamily,
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 36.sp,
-                    lineHeight = 42.sp,
+                    fontSize = titleSize,
+                    lineHeight = titleLine,
                     textAlign = TextAlign.Center,
+                    maxLines = 1,
                 )
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(if (tight) 4.dp else 6.dp))
             Reveal(clock.value, start = 0.16f, span = 0.36f, lift = lift * 0.6f) {
                 Text(
                     text = "$beeName is so proud of you.",
@@ -189,28 +200,32 @@ private fun CelebrationView(
                     fontSize = 16.sp,
                     lineHeight = 22.sp,
                     textAlign = TextAlign.Center,
+                    maxLines = 2,
                 )
             }
             Box(
                 Modifier
                     .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .heightIn(min = 0.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 val beeShown = reveal(clock.value, start = 0.02f, span = 0.5f, easing = ::easeOutCubic)
                 CelebrateBee(
-                    Modifier.graphicsLayer {
-                        alpha = beeShown.coerceIn(0f, 1f)
-                        val scale = 0.9f + 0.1f * beeShown
-                        scaleX = scale
-                        scaleY = scale
-                    },
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = beeShown.coerceIn(0f, 1f)
+                            val scale = 0.9f + 0.1f * beeShown
+                            scaleX = scale
+                            scaleY = scale
+                        },
                 )
             }
             Reveal(clock.value, start = 0.28f, span = 0.42f, lift = lift) {
                 RewardCard(honey = honey, cells = cells)
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(cardGap))
             Reveal(clock.value, start = 0.4f, span = 0.36f, lift = lift * 0.45f) {
                 Text(
                     text = hiveGrewLine(filled, remaining, level + 1),
@@ -220,9 +235,10 @@ private fun CelebrationView(
                     fontSize = 14.sp,
                     lineHeight = 20.sp,
                     textAlign = TextAlign.Center,
+                    maxLines = 2,
                 )
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(buttonGap))
             Reveal(clock.value, start = 0.48f, span = 0.4f, easing = PopEasing, lift = lift * 0.7f) {
                 DoneButton(onClick = onDone)
             }
@@ -373,9 +389,7 @@ private fun CelebrateBee(modifier: Modifier = Modifier) {
     LottieAnimation(
         composition = composition,
         progress = { progress },
-        modifier = modifier
-            .fillMaxSize()
-            .semantics { contentDescription = "Celebrating bee" },
+        modifier = modifier.semantics { contentDescription = "Celebrating bee" },
     )
 }
 
@@ -407,20 +421,11 @@ private fun easeOutBack(t: Float): Float {
 private fun celebrationBadge(count: Int): String = when (count) {
     0 -> "ALL GOALS COMPLETE"
     1 -> "ALL 1 GOAL COMPLETE"
-    else -> "ALL $count GOALS COMPLETE"
+    else -> "$count GOALS COMPLETED"
 }
 
-private fun completedGoalCount(snapshot: HiveSnapshot): Int {
-    val active = snapshot.activeHabits
-    if (active.isEmpty()) return 0
-    if (active.all { it.doneToday }) return active.size
-    return active
-        .groupBy { it.area }
-        .values
-        .filter { group -> group.isNotEmpty() && group.all { it.doneToday } }
-        .maxOfOrNull { it.size }
-        ?: active.count { it.doneToday }
-}
+private fun completedGoalCount(snapshot: HiveSnapshot): Int =
+    snapshot.habits.count { it.doneToday }
 
 private fun hiveGrewLine(filled: Int, remaining: Int, nextLevel: Int) = buildAnnotatedString {
     val cellsLabel = if (filled == 1) "1 cell" else "$filled cells"

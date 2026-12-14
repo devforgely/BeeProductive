@@ -27,4 +27,7 @@ object HoneyRules {
     fun cellsForHoney(honey: Int): Int = (honey.coerceAtLeast(0) / CELL_CAPACITY)
 
     fun resaleHoney(price: Int): Int = price.coerceAtLeast(0) / 2
+
+    fun energyShown(todayHoney: Int, forageClaimedToday: Boolean): Int =
+        if (forageClaimedToday) 0 else todayHoney.coerceAtLeast(0).coerceAtMost(ENERGY_CAP)
 }

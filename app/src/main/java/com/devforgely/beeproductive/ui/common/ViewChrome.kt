@@ -33,7 +33,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.devforgely.beeproductive.R
-import com.devforgely.beeproductive.core.theme.Amber
 import com.devforgely.beeproductive.core.theme.CombLine
 import com.devforgely.beeproductive.core.theme.HiveInk
 import com.devforgely.beeproductive.core.theme.WaxShadow
@@ -136,9 +135,15 @@ fun HoneyPillButton(
     ) {
         Text(
             text = text,
-            color = Amber,
+            color = if (enabled) HiveInk else HiveInk.copy(alpha = 0.45f),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )
     }
+}
+
+fun forageLabel(count: Int): String = when (count) {
+    0 -> "New to the hive"
+    1 -> "1st Forage"
+    else -> "$count Forages"
 }

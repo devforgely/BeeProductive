@@ -41,8 +41,11 @@ class HoneyRulesTest {
     }
 
     @Test
-    fun energyMeterCapsAtFifty() {
+    fun energyMeterCapsAtFiftyAndClearsAfterTodaysForage() {
         assertEquals(50, HoneyRules.ENERGY_CAP)
+        assertEquals(50, HoneyRules.energyShown(60, forageClaimedToday = false))
+        assertEquals(0, HoneyRules.energyShown(60, forageClaimedToday = true))
+        assertEquals(40, HoneyRules.energyShown(40, forageClaimedToday = false))
     }
 
     @Test
