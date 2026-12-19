@@ -130,7 +130,7 @@ fun BeeView(
             mark = hiveMark(beeName),
             honey = snapshot.balance,
             energy = snapshot.energyShown,
-            milestones = snapshot.milestones.size,
+            milestones = snapshot.milestones,
             page = page,
             about = aboutCopy(beeName, humanName.ifBlank { "you" }, daysInHive),
             personality = personalityCopy(beeName, bee?.personality),

@@ -78,6 +78,7 @@ import com.devforgely.beeproductive.core.theme.WaxShadow
 import com.devforgely.beeproductive.domain.model.HabitItem
 import com.devforgely.beeproductive.domain.model.HabitRepeat
 import com.devforgely.beeproductive.domain.model.HiveSnapshot
+import com.devforgely.beeproductive.domain.model.WEEKLY_MILESTONE_DAYS
 import com.devforgely.beeproductive.domain.model.HoneyRules
 import com.devforgely.beeproductive.domain.model.LifeArea
 import com.devforgely.beeproductive.domain.model.dueOn
@@ -97,7 +98,7 @@ import kotlin.math.sin
 
 private val DayFormat = DateTimeFormatter.ofPattern("MMM d")
 
-private val milestoneDays = listOf(1, 3, 5, 7)
+private val milestoneDays = WEEKLY_MILESTONE_DAYS
 
 @Composable
 fun QuestListView(

@@ -30,19 +30,6 @@ data class CycleEntity(
 )
 
 @Entity(
-    tableName = "mini_goals",
-    indices = [Index("cycleId")],
-)
-data class MiniGoalEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val cycleId: Long,
-    val title: String,
-    val stage: String,
-    val bloomed: Boolean,
-    val weekly: Boolean,
-)
-
-@Entity(
     tableName = "habits",
     indices = [Index("cycleId")],
 )
@@ -80,18 +67,7 @@ data class HabitLogEntity(
 )
 
 @Entity(
-    tableName = "check_ins",
-    indices = [Index(value = ["cycleId", "day"], unique = true)],
-)
-data class CheckInEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val cycleId: Long,
-    val day: String,
-    val mood: String,
-)
-
-@Entity(
-    tableName = "nectar_ledger",
+    tableName = "honey_ledger",
     indices = [Index("cycleId")],
 )
 data class HoneyLedgerEntryEntity(
@@ -115,41 +91,6 @@ data class ForageEntity(
     val body: String,
 )
 
-@Entity(
-    tableName = "journals",
-    indices = [Index("cycleId")],
-)
-data class JournalEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val cycleId: Long,
-    val day: String,
-    val kind: String,
-    val prompt: String,
-    val body: String,
-)
-
-@Entity(
-    tableName = "weekly_reviews",
-    indices = [Index(value = ["cycleId", "weekIndex"], unique = true)],
-)
-data class WeeklyReviewEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val cycleId: Long,
-    val weekIndex: Int,
-    val note: String,
-)
-
-@Entity(tableName = "honey_jars")
-data class HoneyJarEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val cycleId: Long,
-    val title: String,
-    val subtitle: String,
-    val kind: String,
-    val dayMark: Int,
-    val createdOn: String,
-)
-
 @Entity(tableName = "owned_cosmetics")
 data class OwnedCosmeticEntity(
     @PrimaryKey val cosmeticId: String,
@@ -165,16 +106,6 @@ data class StreakRepairEntity(
     val cycleId: Long,
     val stage: String,
     val day: String,
-)
-
-@Entity(
-    tableName = "milestones",
-    indices = [Index(value = ["cycleId", "dayMark"], unique = true)],
-)
-data class MilestoneEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val cycleId: Long,
-    val dayMark: Int,
 )
 
 @Entity(

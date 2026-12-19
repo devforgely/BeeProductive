@@ -119,6 +119,8 @@ data class HiveCell(
     val area: LifeArea,
 )
 
+val WEEKLY_MILESTONE_DAYS = listOf(1, 3, 5, 7)
+
 data class HiveSnapshot(
     val bee: BeeProfile? = null,
     val cycle: CycleView? = null,
@@ -129,7 +131,6 @@ data class HiveSnapshot(
     val ownedIds: Set<String> = emptySet(),
     val repairedDays: Set<LocalDate> = emptySet(),
     val repairedStages: Set<CycleStage> = emptySet(),
-    val milestones: Set<Int> = emptySet(),
     val today: LocalDate = LocalDate.now(),
     val hiveStartedOn: LocalDate? = null,
 ) {
@@ -196,6 +197,11 @@ data class HiveSnapshot(
 
     fun areaWeekDays(area: LifeArea): Int =
         areaWeekGoalDays().count { day -> !day.isAfter(today) && completionsOn(area, day) > 0 }
+
+    val milestones: Int
+        get() = questAreas.sumOf { area ->
+            WEEKLY_MILESTONE_DAYS.count { day -> areaWeekDays(area) >= day }
+        }
 
     fun areaWeekCompletions(area: LifeArea): Int =
         areaWeekGoalDays().filter { !it.isAfter(today) }.sumOf { completionsOn(area, it) }

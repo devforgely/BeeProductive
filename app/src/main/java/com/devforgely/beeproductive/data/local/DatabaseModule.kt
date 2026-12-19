@@ -20,9 +20,7 @@ object DatabaseModule {
             context.applicationContext,
             AppDatabase::class.java,
             "bee_hive.db",
-        )
-            .fallbackToDestructiveMigration(dropAllTables = true)
-            .build()
+        ).build()
     }
 
     @Provides

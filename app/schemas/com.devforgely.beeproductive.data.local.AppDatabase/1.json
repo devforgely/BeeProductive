@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "b27053116a89a63f8fbba3d275c64138",
+    "identityHash": "37567697354f071ef66e9985a767f39a",
     "entities": [
       {
         "tableName": "bee_profile",
@@ -122,65 +122,6 @@
             "id"
           ]
         }
-      },
-      {
-        "tableName": "mini_goals",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `cycleId` INTEGER NOT NULL, `title` TEXT NOT NULL, `stage` TEXT NOT NULL, `bloomed` INTEGER NOT NULL, `weekly` INTEGER NOT NULL)",
-        "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "cycleId",
-            "columnName": "cycleId",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "title",
-            "columnName": "title",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "stage",
-            "columnName": "stage",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "bloomed",
-            "columnName": "bloomed",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "weekly",
-            "columnName": "weekly",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": true,
-          "columnNames": [
-            "id"
-          ]
-        },
-        "indices": [
-          {
-            "name": "index_mini_goals_cycleId",
-            "unique": false,
-            "columnNames": [
-              "cycleId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_mini_goals_cycleId` ON `${TABLE_NAME}` (`cycleId`)"
-          }
-        ]
       },
       {
         "tableName": "habits",
@@ -373,55 +314,7 @@
         ]
       },
       {
-        "tableName": "check_ins",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `cycleId` INTEGER NOT NULL, `day` TEXT NOT NULL, `mood` TEXT NOT NULL)",
-        "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "cycleId",
-            "columnName": "cycleId",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "day",
-            "columnName": "day",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "mood",
-            "columnName": "mood",
-            "affinity": "TEXT",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": true,
-          "columnNames": [
-            "id"
-          ]
-        },
-        "indices": [
-          {
-            "name": "index_check_ins_cycleId_day",
-            "unique": true,
-            "columnNames": [
-              "cycleId",
-              "day"
-            ],
-            "orders": [],
-            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_check_ins_cycleId_day` ON `${TABLE_NAME}` (`cycleId`, `day`)"
-          }
-        ]
-      },
-      {
-        "tableName": "nectar_ledger",
+        "tableName": "honey_ledger",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `cycleId` INTEGER NOT NULL, `day` TEXT NOT NULL, `amount` INTEGER NOT NULL, `reason` TEXT NOT NULL)",
         "fields": [
           {
@@ -463,13 +356,13 @@
         },
         "indices": [
           {
-            "name": "index_nectar_ledger_cycleId",
+            "name": "index_honey_ledger_cycleId",
             "unique": false,
             "columnNames": [
               "cycleId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_nectar_ledger_cycleId` ON `${TABLE_NAME}` (`cycleId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_honey_ledger_cycleId` ON `${TABLE_NAME}` (`cycleId`)"
           }
         ]
       },
@@ -532,167 +425,6 @@
             "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_forages_cycleId_day` ON `${TABLE_NAME}` (`cycleId`, `day`)"
           }
         ]
-      },
-      {
-        "tableName": "journals",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `cycleId` INTEGER NOT NULL, `day` TEXT NOT NULL, `kind` TEXT NOT NULL, `prompt` TEXT NOT NULL, `body` TEXT NOT NULL)",
-        "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "cycleId",
-            "columnName": "cycleId",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "day",
-            "columnName": "day",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "kind",
-            "columnName": "kind",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "prompt",
-            "columnName": "prompt",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "body",
-            "columnName": "body",
-            "affinity": "TEXT",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": true,
-          "columnNames": [
-            "id"
-          ]
-        },
-        "indices": [
-          {
-            "name": "index_journals_cycleId",
-            "unique": false,
-            "columnNames": [
-              "cycleId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_journals_cycleId` ON `${TABLE_NAME}` (`cycleId`)"
-          }
-        ]
-      },
-      {
-        "tableName": "weekly_reviews",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `cycleId` INTEGER NOT NULL, `weekIndex` INTEGER NOT NULL, `note` TEXT NOT NULL)",
-        "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "cycleId",
-            "columnName": "cycleId",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "weekIndex",
-            "columnName": "weekIndex",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "note",
-            "columnName": "note",
-            "affinity": "TEXT",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": true,
-          "columnNames": [
-            "id"
-          ]
-        },
-        "indices": [
-          {
-            "name": "index_weekly_reviews_cycleId_weekIndex",
-            "unique": true,
-            "columnNames": [
-              "cycleId",
-              "weekIndex"
-            ],
-            "orders": [],
-            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_weekly_reviews_cycleId_weekIndex` ON `${TABLE_NAME}` (`cycleId`, `weekIndex`)"
-          }
-        ]
-      },
-      {
-        "tableName": "honey_jars",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `cycleId` INTEGER NOT NULL, `title` TEXT NOT NULL, `subtitle` TEXT NOT NULL, `kind` TEXT NOT NULL, `dayMark` INTEGER NOT NULL, `createdOn` TEXT NOT NULL)",
-        "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "cycleId",
-            "columnName": "cycleId",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "title",
-            "columnName": "title",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "subtitle",
-            "columnName": "subtitle",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "kind",
-            "columnName": "kind",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "dayMark",
-            "columnName": "dayMark",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "createdOn",
-            "columnName": "createdOn",
-            "affinity": "TEXT",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": true,
-          "columnNames": [
-            "id"
-          ]
-        }
       },
       {
         "tableName": "owned_cosmetics",
@@ -767,48 +499,6 @@
         ]
       },
       {
-        "tableName": "milestones",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `cycleId` INTEGER NOT NULL, `dayMark` INTEGER NOT NULL)",
-        "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "cycleId",
-            "columnName": "cycleId",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "dayMark",
-            "columnName": "dayMark",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": true,
-          "columnNames": [
-            "id"
-          ]
-        },
-        "indices": [
-          {
-            "name": "index_milestones_cycleId_dayMark",
-            "unique": true,
-            "columnNames": [
-              "cycleId",
-              "dayMark"
-            ],
-            "orders": [],
-            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_milestones_cycleId_dayMark` ON `${TABLE_NAME}` (`cycleId`, `dayMark`)"
-          }
-        ]
-      },
-      {
         "tableName": "focus_grants",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `cycleId` INTEGER NOT NULL, `day` TEXT NOT NULL)",
         "fields": [
@@ -853,7 +543,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'b27053116a89a63f8fbba3d275c64138')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '37567697354f071ef66e9985a767f39a')"
     ]
   }
 }

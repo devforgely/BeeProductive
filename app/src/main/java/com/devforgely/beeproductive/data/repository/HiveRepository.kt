@@ -8,8 +8,6 @@ import com.devforgely.beeproductive.data.local.entity.ForageEntity
 import com.devforgely.beeproductive.data.local.entity.HabitEntity
 import com.devforgely.beeproductive.data.local.entity.HabitLogEntity
 import com.devforgely.beeproductive.data.local.entity.HoneyLedgerEntryEntity
-import com.devforgely.beeproductive.data.local.entity.MilestoneEntity
-import com.devforgely.beeproductive.data.local.entity.MiniGoalEntity
 import com.devforgely.beeproductive.data.local.entity.OwnedCosmeticEntity
 import com.devforgely.beeproductive.data.local.entity.StreakRepairEntity
 import com.devforgely.beeproductive.domain.model.BeePersonality
@@ -33,14 +31,12 @@ import com.devforgely.beeproductive.domain.model.HoneyLedgerItem
 import com.devforgely.beeproductive.domain.model.HoneyRules
 import com.devforgely.beeproductive.domain.model.LifeArea
 import com.devforgely.beeproductive.domain.model.LifeAreaIcons
-import com.devforgely.beeproductive.domain.model.LifeAreaTemplate
 import com.devforgely.beeproductive.domain.model.LifeAreaTemplates
 import com.devforgely.beeproductive.domain.model.LogItem
 import com.devforgely.beeproductive.domain.model.OnboardingDraft
 import com.devforgely.beeproductive.domain.model.PlannedHabit
 import com.devforgely.beeproductive.domain.model.RepairOutcome
 import com.devforgely.beeproductive.domain.model.ShopOutcome
-import com.devforgely.beeproductive.domain.model.StreakRepair
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -65,21 +61,14 @@ class HiveRepository @Inject constructor(
             dao.observeHoneyLedger(),
             dao.observeOwned(),
         ) { bee, cycle, honeyLedger, owned ->
-            CoreHeader(bee, cycle, honeyLedger, owned.map { it.cosmeticId }.toSet())
+            Header(bee, cycle, honeyLedger, owned.map { it.cosmeticId }.toSet())
         }
         return combine(
             core,
             dao.observeHiveStart(),
             dao.observeAllForages(),
-        ) { coreHeader, hiveStart, forages ->
-            Header(
-                coreHeader.bee,
-                coreHeader.cycle,
-                coreHeader.honeyLedger,
-                coreHeader.owned,
-                hiveStart,
-                forages,
-            )
+        ) { header, hiveStart, forages ->
+            header.copy(hiveStart = hiveStart, forages = forages)
         }.flatMapLatest { header ->
             val today = LocalDate.now()
             val cycle = header.cycle
@@ -89,17 +78,9 @@ class HiveRepository @Inject constructor(
                 combine(
                     dao.observeHabits(cycle.id),
                     dao.observeLogs(cycle.id),
-                ) { habits, logs ->
-                    CycleChunk(habits, logs)
-                }.combine(
-                    combine(
-                        dao.observeRepairs(cycle.id),
-                        dao.observeMilestones(cycle.id),
-                    ) { repairs, milestones ->
-                        ExtraChunk(repairs, milestones)
-                    },
-                ) { chunk, extra ->
-                    header.toSnapshot(today, chunk, extra)
+                    dao.observeRepairs(cycle.id),
+                ) { habits, logs, repairs ->
+                    header.toSnapshot(today, CycleChunk(habits, logs), repairs)
                 }
             }
         }
@@ -131,7 +112,6 @@ class HiveRepository @Inject constructor(
             LifeAreaTemplates.forArea(draft.area).starterHabits.map { PlannedHabit(it, draft.area) }
         }
         insertHabits(cycleId, planned)
-        insertGoals(cycleId, LifeAreaTemplates.forArea(draft.area), elevate = false)
         preferences.setOnboardingComplete()
         notifications.applySchedule()
     }
@@ -343,6 +323,7 @@ class HiveRepository @Inject constructor(
     suspend fun grantFocusBlock(): Boolean {
         val cycle = dao.activeCycle() ?: return false
         val today = LocalDate.now().toString()
+        if (dao.focusGrant(cycle.id, today) != null) return false
         dao.insertFocusGrant(FocusGrantEntity(cycleId = cycle.id, day = today))
         grant(cycle.id, today, HoneyRules.FOCUS_HONEY, "focus")
         return true
@@ -352,18 +333,7 @@ class HiveRepository @Inject constructor(
         val snap = observe().first()
         val cycle = snap.cycle ?: return RepairOutcome.NoCycle
         if (cycle.stage in snap.repairedStages) return RepairOutcome.AlreadyUsed
-        val goal = snap.dailyGoal
-        val goalDays = snap.logs
-            .filter { it.completed }
-            .groupBy { it.day }
-            .filterValues { it.size >= goal }
-            .keys
-        val plan = StreakRepair.plan(
-            today = snap.today,
-            goalDays = goalDays,
-            repairedDays = snap.repairedDays,
-            alreadyRepairedThisStage = false,
-        ) ?: return RepairOutcome.NothingToMend
+        val plan = snap.repairPlan ?: return RepairOutcome.NothingToMend
         dao.insertRepair(
             StreakRepairEntity(
                 cycleId = cycle.id,
@@ -492,23 +462,6 @@ class HiveRepository @Inject constructor(
         }
     }
 
-    private suspend fun insertGoals(cycleId: Long, template: LifeAreaTemplate, elevate: Boolean) {
-        template.roadmap.forEach { (stage, titles) ->
-            titles.forEach { title ->
-                val label = if (elevate) "$title — higher flight" else title
-                dao.insertGoal(
-                    MiniGoalEntity(
-                        cycleId = cycleId,
-                        title = label,
-                        stage = stage.name,
-                        bloomed = false,
-                        weekly = false,
-                    ),
-                )
-            }
-        }
-    }
-
     private suspend fun grant(cycleId: Long, day: String, amount: Int, reason: String): Long {
         return dao.insertHoneyLedgerEntry(
             HoneyLedgerEntryEntity(
@@ -538,20 +491,13 @@ class HiveRepository @Inject constructor(
     }
 }
 
-private data class CoreHeader(
-    val bee: BeeProfileEntity?,
-    val cycle: CycleEntity?,
-    val honeyLedger: List<HoneyLedgerEntryEntity>,
-    val owned: Set<String>,
-)
-
 private data class Header(
     val bee: BeeProfileEntity?,
     val cycle: CycleEntity?,
     val honeyLedger: List<HoneyLedgerEntryEntity>,
     val owned: Set<String>,
-    val hiveStart: String?,
-    val forages: List<ForageEntity>,
+    val hiveStart: String? = null,
+    val forages: List<ForageEntity> = emptyList(),
 )
 
 private data class CycleChunk(
@@ -559,17 +505,12 @@ private data class CycleChunk(
     val logs: List<HabitLogEntity>,
 )
 
-private data class ExtraChunk(
-    val repairs: List<StreakRepairEntity>,
-    val milestones: List<MilestoneEntity>,
-)
-
 private const val SNOOZE_MILLIS = 60L * 60L * 1000L
 
 private fun Header.toSnapshot(
     today: LocalDate,
     chunk: CycleChunk? = null,
-    extra: ExtraChunk? = null,
+    repairs: List<StreakRepairEntity> = emptyList(),
 ): HiveSnapshot {
     val cycleView = cycle?.let { entity ->
         val start = LocalDate.parse(entity.startDate)
@@ -645,9 +586,8 @@ private fun Header.toSnapshot(
         },
         logs = logs,
         ownedIds = owned,
-        repairedDays = extra?.repairs.orEmpty().map { LocalDate.parse(it.day) }.toSet(),
-        repairedStages = extra?.repairs.orEmpty().map { CycleStage.valueOf(it.stage) }.toSet(),
-        milestones = extra?.milestones.orEmpty().map { it.dayMark }.toSet(),
+        repairedDays = repairs.map { LocalDate.parse(it.day) }.toSet(),
+        repairedStages = repairs.map { CycleStage.valueOf(it.stage) }.toSet(),
         today = today,
         hiveStartedOn = hiveStart?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
     )

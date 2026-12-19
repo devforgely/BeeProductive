@@ -135,6 +135,22 @@ class HiveSnapshotTest {
     }
 
     @Test
+    fun milestonesCountReachedWeeklyMarksAcrossQuestAreas() {
+        val monday = LocalDate.of(2026, 12, 7)
+        val snapshot = HiveSnapshot(
+            habits = listOf(habit(1), habit(2, LifeArea.MIND_FOCUS)),
+            logs = listOf(
+                LogItem(1, monday, true),
+                LogItem(1, monday.plusDays(1), true),
+                LogItem(1, monday.plusDays(2), true),
+                LogItem(2, monday, true),
+            ),
+            today = monday.plusDays(2),
+        )
+        assertEquals(3, snapshot.milestones)
+    }
+
+    @Test
     fun streakDaysIncludeRepairedDays() {
         val yesterday = today.minusDays(1)
         val snapshot = HiveSnapshot(
