@@ -2,7 +2,6 @@ package com.devforgely.beeproductive.ui.hive
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.EaseInOutSine
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -52,15 +51,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp as lerpColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -69,6 +65,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
@@ -78,51 +75,37 @@ import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import com.devforgely.beeproductive.R
 import com.devforgely.beeproductive.core.components.SoftCard
-import com.devforgely.beeproductive.core.theme.Amber
-import com.devforgely.beeproductive.core.theme.CombLine
-import com.devforgely.beeproductive.core.theme.HoneyGold
 import com.devforgely.beeproductive.core.theme.Ink
 import com.devforgely.beeproductive.core.theme.InkSoft
-import com.devforgely.beeproductive.core.theme.SupporterPurple
 import com.devforgely.beeproductive.core.theme.WaxShadow
-import com.devforgely.beeproductive.domain.model.HiveProgress
 import com.devforgely.beeproductive.domain.model.HiveSnapshot
-import com.devforgely.beeproductive.domain.model.HoneyRules
 import com.devforgely.beeproductive.domain.model.LifeArea
 import com.devforgely.beeproductive.ui.HiveViewModel
 import com.devforgely.beeproductive.ui.common.HoneyBalanceChip
 import com.devforgely.beeproductive.ui.common.PaperPage
+import com.devforgely.beeproductive.ui.common.areaHiveCellRes
 import com.devforgely.beeproductive.ui.common.areaVisual
 import com.devforgely.beeproductive.ui.onboarding.BeeIdleAnimationId
 import com.devforgely.beeproductive.ui.onboarding.rememberBeeTraitsComposition
-import java.time.DayOfWeek
+import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 import java.time.format.TextStyle
-import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlinx.coroutines.flow.first
 
-private enum class HiveSpan(val label: String) {
-    Week("Week"),
-    Month("Month"),
-    AllTime("All time"),
+private enum class HiveSpan(val label: String, val caption: String) {
+    Week("Week", "Each cell is a finished goal. Color is its life area. This view shows this week."),
+    Month("Month", "Each cell is a finished goal. Color is its life area. This view shows this month."),
+    AllTime("All time", "Each cell is a finished goal. Color is its life area. This view shows every cell."),
 }
-
-private data class HiveStory(
-    val paints: List<Color?>,
-    val outlines: List<Color>,
-    val partial: Float,
-)
 
 private data class Axial(val q: Int, val r: Int)
 
-private val GhostDisk: List<Axial> = buildList {
-    val radius = 4
+private fun ghostDisk(radius: Int): List<Axial> = buildList {
     for (q in -radius..radius) {
         for (r in -radius..radius) {
             val s = -q - r
@@ -131,20 +114,28 @@ private val GhostDisk: List<Axial> = buildList {
     }
 }
 
+private fun diskRadiusFor(cellCount: Int): Int {
+    var radius = 4
+    while (ghostDisk(radius).size < cellCount + 8) radius += 1
+    return radius
+}
+
 @Composable
 fun HiveView(viewModel: HiveViewModel = hiltViewModel()) {
     val snapshot by viewModel.snapshot.collectAsState()
     val prefs by viewModel.prefs.collectAsState()
     var span by remember { mutableStateOf(HiveSpan.Month) }
-    val story = remember(snapshot, span) { hiveStory(snapshot, span) }
-    val filled = story.paints.size
-    val level = HiveProgress.level(filled)
+    val start = spanStart(snapshot, span)
+    val cells = remember(snapshot, span) { snapshot.hiveCellsSince(start) }
+    val weekStart = snapshot.weekMonday()
+    val weekCells = snapshot.hiveCellsSince(weekStart).size
+    val counts = snapshot.areaCellCounts(start)
+    val leading = leadingArea(counts)
     val hiveTitle = prefs.userName.trim().ifBlank { "Your" }.let { name ->
         if (name == "Your") "Your hive" else "$name's hive"
     }
-    val monday = snapshot.today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-    val week = (0..6).map { monday.plusDays(it.toLong()) }
-    val weekHoney = week.map { snapshot.honeyOn(it) }
+    val week = (0..6).map { weekStart.plusDays(it.toLong()) }
+    val weekGoals = week.map { snapshot.goalsDoneOn(it) }
     val ink = MaterialTheme.colorScheme.onBackground
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val gain = Color(0xFF2C9A55)
@@ -162,7 +153,7 @@ fun HiveView(viewModel: HiveViewModel = hiltViewModel()) {
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    "Level $level · ${HiveProgress.title(level)}",
+                    collectionSubtitle(cells.size, leading),
                     color = soft,
                     style = MaterialTheme.typography.bodyLarge,
                 )
@@ -170,21 +161,25 @@ fun HiveView(viewModel: HiveViewModel = hiltViewModel()) {
             HoneyBalanceChip(snapshot.balance)
         }
         HiveSpanTabs(selected = span, onSelect = { span = it })
+        Text(
+            text = span.caption,
+            color = soft,
+            style = MaterialTheme.typography.bodyMedium,
+        )
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            HiveScene(story = story, span = span)
+            HiveScene(areas = cells.map { it.area }, span = span)
             HiveStats(
-                filled = filled,
-                weekCells = weekHoney.sum() / HoneyRules.CELL_CAPACITY,
-                toNext = HiveProgress.cellsToNext(filled),
-                nextLevel = level + 1,
+                filled = cells.size,
+                weekCells = weekCells,
+                leading = leading,
                 ink = ink,
                 soft = soft,
                 gain = gain,
             )
-            AreaLegend(markNew = span != HiveSpan.AllTime, soft = soft)
+            AreaLegend(soft = soft)
         }
-        WeekCellsCard(days = week, honey = weekHoney)
-        NextUnlockCard(level = level, filled = filled)
+        WeekCellsCard(days = week, goals = weekGoals)
+        AreaCollectionCard(counts = counts, spanLabel = span.label)
     }
 }
 
@@ -262,27 +257,24 @@ private fun HiveSpanTabs(
 }
 
 @Composable
-private fun HiveScene(story: HiveStory, span: HiveSpan) {
+private fun HiveScene(areas: List<LifeArea>, span: HiveSpan) {
     val appear = remember { Animatable(0f) }
-    val tint = remember { Animatable(1f) }
+    val fade = remember { Animatable(1f) }
     val beeIn = remember { Animatable(0f) }
-    val tintGate = remember { booleanArrayOf(true) }
-    val latestStory by rememberUpdatedState(story)
+    val fadeGate = remember { booleanArrayOf(true) }
+    val latestAreas by rememberUpdatedState(areas)
     LaunchedEffect(Unit) {
-        snapshotFlow {
-            val current = latestStory
-            current.paints.isNotEmpty() || current.partial > 0f || current.outlines.isNotEmpty()
-        }.first { it }
+        snapshotFlow { latestAreas.isNotEmpty() }.first { it }
         appear.snapTo(0f)
         appear.animateTo(1f, tween(durationMillis = 480, easing = FastOutSlowInEasing))
     }
     LaunchedEffect(span) {
-        if (tintGate[0]) {
-            tintGate[0] = false
+        if (fadeGate[0]) {
+            fadeGate[0] = false
             return@LaunchedEffect
         }
-        tint.snapTo(0.22f)
-        tint.animateTo(1f, tween(durationMillis = 280, easing = FastOutSlowInEasing))
+        fade.snapTo(0.22f)
+        fade.animateTo(1f, tween(durationMillis = 280, easing = FastOutSlowInEasing))
     }
     LaunchedEffect(Unit) {
         beeIn.animateTo(1f, tween(durationMillis = 340, delayMillis = 90, easing = FastOutSlowInEasing))
@@ -297,32 +289,50 @@ private fun HiveScene(story: HiveStory, span: HiveSpan) {
         ),
         label = "bee-hover",
     )
-    val gloss by drift.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 0.9f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1800, easing = EaseInOutSine),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "cell-gloss",
-    )
     val appeared = appear.value
-    val tinted = tint.value
+    val faded = fade.value
     val arrived = beeIn.value
-    Box(
+    val density = LocalDensity.current
+    BoxWithConstraints(
         Modifier
             .fillMaxWidth()
             .height(300.dp)
             .semantics {
-                contentDescription = "${story.paints.size} honeycomb cells"
+                contentDescription = "${areas.size} honeycomb cells"
             },
     ) {
+        val widthPx = constraints.maxWidth.toFloat()
+        val heightPx = constraints.maxHeight.toFloat()
+        val radius = minOf(widthPx * 0.064f, heightPx * 0.072f)
+        val origin = Offset(widthPx / 2f, heightPx * 0.52f)
+        val placed = ghostDisk(diskRadiusFor(areas.size)).map { it to axialPoint(origin, it, radius) }
+        val anchor = origin + Offset(0f, radius * 1.15f)
+        val chosen = placed.sortedBy { (_, center) ->
+            val dx = center.x - anchor.x
+            val dy = center.y - anchor.y
+            dx * dx + dy * dy
+        }.take(areas.size).sortedByDescending { it.second.y }
+        val used = chosen.map { it.first }.toSet()
         Canvas(Modifier.fillMaxSize()) {
-            drawHive(
-                story = story,
-                appear = appeared,
-                gloss = gloss,
-                tint = tinted,
+            drawGhosts(placed.filter { it.first !in used })
+        }
+        val cellSize = with(density) { (radius * 2.15f).toDp() }
+        chosen.forEachIndexed { index, (_, center) ->
+            val area = areas.getOrElse(index) { return@forEachIndexed }
+            val start = index / chosen.size.coerceAtLeast(1).toFloat() * 0.42f
+            val local = ((appeared - start) / 0.58f).coerceIn(0f, 1f) * faded
+            Image(
+                painter = painterResource(areaHiveCellRes(area)),
+                contentDescription = area.label,
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            (center.x - radius * 1.075f).roundToInt(),
+                            (center.y - radius * 1.075f).roundToInt(),
+                        )
+                    }
+                    .size(cellSize)
+                    .graphicsLayer { alpha = local },
             )
         }
         HiveBee(
@@ -371,8 +381,7 @@ private fun HiveBee(hover: Float, arrived: Float, modifier: Modifier = Modifier)
 private fun HiveStats(
     filled: Int,
     weekCells: Int,
-    toNext: Int,
-    nextLevel: Int,
+    leading: LifeArea?,
     ink: Color,
     soft: Color,
     gain: Color,
@@ -380,7 +389,7 @@ private fun HiveStats(
     Row(Modifier.fillMaxWidth()) {
         HiveStat("$filled", "cells filled", ink, soft)
         HiveStat("+$weekCells", "this week", gain, soft)
-        HiveStat("$toNext", "to Level $nextLevel", ink, soft)
+        HiveStat(leading?.shortLabel() ?: "—", "leading area", ink, soft)
     }
 }
 
@@ -396,6 +405,8 @@ private fun RowScope.HiveStat(value: String, label: String, valueColor: Color, l
             fontWeight = FontWeight.ExtraBold,
             fontSize = 26.sp,
             textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = label,
@@ -407,22 +418,13 @@ private fun RowScope.HiveStat(value: String, label: String, valueColor: Color, l
 }
 
 @Composable
-private fun AreaLegend(markNew: Boolean, soft: Color) {
+private fun AreaLegend(soft: Color) {
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,
         verticalArrangement = Arrangement.spacedBy(6.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        if (markNew) {
-            Text(
-                "New:",
-                color = soft,
-                fontWeight = FontWeight.Bold,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(end = 6.dp, top = 1.dp),
-            )
-        }
         LifeArea.entries.forEach { area ->
             val visual = areaVisual(area)
             Row(
@@ -450,10 +452,10 @@ private fun AreaLegend(markNew: Boolean, soft: Color) {
 }
 
 @Composable
-private fun WeekCellsCard(days: List<LocalDate>, honey: List<Int>) {
-    val peak = honey.maxOrNull()?.coerceAtLeast(1) ?: 1
-    val bestIndex = honey.indices.maxByOrNull { honey[it] } ?: 0
-    val bestName = if (honey.getOrElse(bestIndex) { 0 } <= 0) {
+private fun WeekCellsCard(days: List<LocalDate>, goals: List<Int>) {
+    val peak = goals.maxOrNull()?.coerceAtLeast(1) ?: 1
+    val bestIndex = goals.indices.maxByOrNull { goals[it] } ?: 0
+    val bestName = if (goals.getOrElse(bestIndex) { 0 } <= 0) {
         "—"
     } else {
         days[bestIndex].dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
@@ -467,13 +469,21 @@ private fun WeekCellsCard(days: List<LocalDate>, honey: List<Int>) {
             val slot = ((maxWidth - 148.dp) / 7).coerceIn(14.dp, 26.dp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        "Cells this week",
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_reward_honey),
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "Cells this week",
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     Text(
                         "Best day: $bestName",
                         color = InkSoft,
@@ -486,7 +496,7 @@ private fun WeekCellsCard(days: List<LocalDate>, honey: List<Int>) {
                 Spacer(Modifier.width(8.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
                     days.forEachIndexed { index, day ->
-                        val amount = honey[index]
+                        val amount = goals[index]
                         val local = ((grown.value - index * 0.08f) / 0.55f).coerceIn(0f, 1f)
                         val scale = lerp(0.72f, 1f, easeOutBack(local).coerceIn(0f, 1.1f))
                         val fraction = if (amount <= 0) 0.52f else 0.66f + 0.34f * amount / peak.toFloat()
@@ -521,23 +531,21 @@ private fun WeekHex(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Bottom,
     ) {
-        Canvas(
-            Modifier
-                .size(size.coerceAtMost(slot))
-                .semantics { contentDescription = if (filled) "$letter filled" else "$letter empty" },
-        ) {
-            val radius = this.size.minDimension / 2f
-            val center = Offset(this.size.width / 2f, this.size.height / 2f)
-            drawPath(
-                hexPath(center, radius * 0.92f),
-                color = if (filled) HoneyGold else Color(0xFFF3E4C4),
+        if (filled) {
+            Image(
+                painter = painterResource(R.drawable.ic_reward_honey),
+                contentDescription = "$letter filled",
+                modifier = Modifier.size(size.coerceAtMost(slot)),
             )
-            if (best) {
-                drawPath(
-                    hexPath(center, radius * 0.92f),
-                    color = Color.White.copy(alpha = 0.28f),
-                    style = Stroke(width = radius * 0.1f),
-                )
+        } else {
+            Canvas(
+                Modifier
+                    .size(size.coerceAtMost(slot))
+                    .semantics { contentDescription = "$letter empty" },
+            ) {
+                val radius = this.size.minDimension / 2f
+                val center = Offset(this.size.width / 2f, this.size.height / 2f)
+                drawPath(hexPath(center, radius * 0.92f), Color(0xFFF3E4C4))
             }
         }
         Text(
@@ -551,221 +559,56 @@ private fun WeekHex(
 }
 
 @Composable
-private fun NextUnlockCard(level: Int, filled: Int) {
-    val progress = HiveProgress.progressToNext(filled)
-    val meter = remember { Animatable(0f) }
-    LaunchedEffect(progress) {
-        meter.animateTo(progress, tween(durationMillis = 520, delayMillis = 160, easing = FastOutSlowInEasing))
-    }
+private fun AreaCollectionCard(counts: Map<LifeArea, Int>, spanLabel: String) {
     SoftCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CrownBadge()
-            Spacer(Modifier.width(12.dp))
-            Text(
-                "Next unlock: ${HiveProgress.title(level + 1)}",
-                modifier = Modifier.weight(1f),
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                "Lv ${level + 1}",
-                color = InkSoft,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleMedium,
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        UnlockMeter(meter.value)
-    }
-}
-
-@Composable
-private fun CrownBadge() {
-    Box(
-        Modifier
-            .size(40.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(SupporterPurple.copy(alpha = 0.14f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Image(
-            painter = painterResource(R.drawable.ic_hive_crown),
-            contentDescription = null,
-            modifier = Modifier.size(26.dp),
+        Text(
+            "Collection · $spanLabel",
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleMedium,
         )
-    }
-}
-
-@Composable
-private fun UnlockMeter(progress: Float) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(11.dp)
-            .clip(CircleShape)
-            .background(SupporterPurple.copy(alpha = 0.16f)),
-    ) {
-        if (progress > 0f) {
-            Box(
+        Spacer(Modifier.height(12.dp))
+        LifeArea.entries.forEach { area ->
+            val visual = areaVisual(area)
+            val count = counts[area] ?: 0
+            Row(
                 Modifier
-                    .fillMaxWidth(progress.coerceIn(0f, 1f))
-                    .fillMaxHeight()
-                    .clip(CircleShape)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(Color(0xFFD4C4FA), SupporterPurple),
-                        ),
-                    ),
-            )
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Image(
+                    painter = painterResource(areaHiveCellRes(area)),
+                    contentDescription = null,
+                    modifier = Modifier.size(28.dp),
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    area.label,
+                    modifier = Modifier.weight(1f),
+                    color = Ink,
+                    fontWeight = FontWeight.Medium,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Text(
+                    if (count == 1) "1 cell" else "$count cells",
+                    color = visual.color,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
         }
     }
 }
 
-private fun DrawScope.drawHive(
-    story: HiveStory,
-    appear: Float,
-    gloss: Float,
-    tint: Float,
-) {
+private fun DrawScope.drawGhosts(open: List<Pair<Axial, Offset>>) {
     val radius = minOf(size.width * 0.064f, size.height * 0.072f)
-    val origin = Offset(size.width / 2f, size.height * 0.52f)
-    val placed = GhostDisk.map { it to axialPoint(origin, it, radius) }
-    val anchor = origin + Offset(0f, radius * 1.15f)
-    val nearest = placed.sortedBy { (_, center) ->
-        val dx = center.x - anchor.x
-        val dy = center.y - anchor.y
-        dx * dx + dy * dy
-    }
-    val chosen = nearest.take(story.paints.size).sortedByDescending { it.second.y }
-    val used = chosen.map { it.first }.toSet()
-    val open = placed.filter { it.first !in used }
-    val crown = chosen.minOfOrNull { it.second.y } ?: origin.y
-    val partialSpot = if (story.partial > 0f) {
-        open.minByOrNull { (_, center) ->
-            val dx = center.x - origin.x
-            val dy = center.y - (crown - radius * 1.65f)
-            dx * dx * 0.45f + dy * dy
-        }
-    } else {
-        null
-    }
-    val outlinePool = open.filter { it.first != partialSpot?.first }
-    val outlineSpots = outlinePool.sortedBy { (_, center) ->
-        val dx = center.x - origin.x
-        val dy = center.y - (crown - radius * 1.85f)
-        dx * dx * 0.3f + dy * dy
-    }.take(story.outlines.size)
-    val hidden = used + outlineSpots.map { it.first }.toSet() + listOfNotNull(partialSpot?.first)
     val ghostFill = Color.White.copy(alpha = 0.42f)
     val ghostStroke = Color.White.copy(alpha = 0.9f)
-    val shadow = Amber.copy(alpha = 0.22f)
-
-    placed.forEach { (hex, center) ->
-        if (hex in hidden) return@forEach
+    open.forEach { (_, center) ->
         val path = hexPath(center, radius * 0.86f)
         drawPath(path, ghostFill)
         drawPath(path, ghostStroke, style = Stroke(width = radius * 0.045f))
     }
-
-    val count = chosen.size.coerceAtLeast(1)
-    chosen.forEachIndexed { index, (_, center) ->
-        val start = index / count.toFloat() * 0.42f
-        val local = ((appear - start) / 0.58f).coerceIn(0f, 1f)
-        val pop = easeOutBack(local).coerceIn(0f, 1.12f)
-        val paint = story.paints[index]
-        val color = paint?.let { lerpColor(HoneyGold, it, tint) }
-        val breathe = if (paint != null && index >= chosen.lastIndex - 5) gloss else 0.62f
-        drawHoneyCell(
-            center = center + Offset(0f, (1f - pop) * radius * 0.55f),
-            radius = radius * 0.9f * lerp(0.62f, 1f, pop),
-            color = color,
-            gloss = breathe,
-            alpha = local,
-            shadow = shadow,
-        )
-    }
-
-    partialSpot?.let { (_, center) ->
-        val local = ((appear - 0.5f) / 0.5f).coerceIn(0f, 1f)
-        drawPartialCell(center, radius * 0.9f, story.partial, local)
-    }
-
-    outlineSpots.forEachIndexed { index, (_, center) ->
-        val local = ((appear - 0.48f) / 0.52f).coerceIn(0f, 1f) * tint
-        drawOutlineCell(
-            center = center,
-            radius = radius * 0.9f,
-            color = story.outlines[index],
-            alpha = local,
-        )
-    }
-}
-
-private fun DrawScope.drawHoneyCell(
-    center: Offset,
-    radius: Float,
-    color: Color?,
-    gloss: Float,
-    alpha: Float,
-    shadow: Color,
-) {
-    if (radius <= 0f || alpha <= 0f) return
-    val path = hexPath(center, radius)
-    drawPath(hexPath(center + Offset(0f, radius * 0.12f), radius), shadow, alpha = alpha)
-    val top: Color
-    val bottom: Color
-    if (color == null) {
-        top = Color(0xFFFFE7A2)
-        bottom = Amber
-    } else {
-        top = lerpColor(Color.White, color, 0.58f)
-        bottom = color
-    }
-    drawPath(
-        path,
-        Brush.verticalGradient(listOf(top, bottom), startY = center.y - radius, endY = center.y + radius),
-        alpha = alpha,
-    )
-    clipPath(path) {
-        drawCircle(
-            color = Color.White,
-            radius = radius * 0.36f,
-            center = center + Offset(-radius * 0.06f, -radius * 0.3f),
-            alpha = 0.32f * gloss * alpha,
-        )
-    }
-    drawPath(
-        path,
-        Color.White.copy(alpha = 0.72f),
-        alpha = alpha,
-        style = Stroke(width = max(1.5f, radius * 0.06f)),
-    )
-}
-
-private fun DrawScope.drawPartialCell(center: Offset, radius: Float, fill: Float, alpha: Float) {
-    val path = hexPath(center, radius)
-    drawPath(path, Color.White.copy(alpha = 0.55f), alpha = alpha)
-    if (fill > 0f) {
-        clipPath(path) {
-            val height = radius * 2f * fill.coerceIn(0f, 1f)
-            drawRect(
-                brush = Brush.verticalGradient(listOf(HoneyGold, Amber)),
-                topLeft = Offset(center.x - radius, center.y + radius - height),
-                size = Size(radius * 2f, height),
-                alpha = alpha,
-            )
-        }
-    }
-    drawPath(path, CombLine, alpha = alpha, style = Stroke(width = max(1.5f, radius * 0.07f)))
-}
-
-private fun DrawScope.drawOutlineCell(center: Offset, radius: Float, color: Color, alpha: Float) {
-    if (alpha <= 0f) return
-    val path = hexPath(center, radius * 0.92f)
-    drawPath(path, color.copy(alpha = 0.16f), alpha = alpha)
-    drawPath(path, color, alpha = alpha, style = Stroke(width = max(2f, radius * 0.1f)))
 }
 
 private fun axialPoint(origin: Offset, hex: Axial, radius: Float): Offset {
@@ -793,90 +636,21 @@ private fun easeOutBack(t: Float): Float {
     return 1f + c3 * p * p * p + c1 * p * p
 }
 
-private fun hiveStory(snapshot: HiveSnapshot, span: HiveSpan): HiveStory {
-    val filled = snapshot.cells.count { it.fill >= 1f }
-    val start = when (span) {
-        HiveSpan.Week -> snapshot.today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        HiveSpan.Month -> snapshot.today.withDayOfMonth(1)
-        HiveSpan.AllTime -> null
-    }
-    val shares = areaShares(snapshot, start)
-    val slots = if (span == HiveSpan.AllTime) {
-        filled
-    } else {
-        val honey = honeySince(snapshot, start)
-        (honey / HoneyRules.CELL_CAPACITY).coerceAtMost(filled)
-    }
-    val painted = areaPaint(slots, shares, outlineGaps = span != HiveSpan.AllTime)
-    val gold = if (span == HiveSpan.AllTime && painted.colors.isNotEmpty()) {
-        0
-    } else {
-        (filled - painted.colors.size).coerceAtLeast(0)
-    }
-    val paints = List(gold) { null } + painted.colors
-    val partial = snapshot.cells.firstOrNull { it.fill > 0f && it.fill < 1f }?.fill ?: 0f
-    return HiveStory(paints = paints, outlines = painted.outlined, partial = partial)
+private fun spanStart(snapshot: HiveSnapshot, span: HiveSpan): LocalDate? = when (span) {
+    HiveSpan.Week -> snapshot.weekMonday()
+    HiveSpan.Month -> snapshot.today.withDayOfMonth(1)
+    HiveSpan.AllTime -> null
 }
 
-private data class AreaPaint(val colors: List<Color>, val outlined: List<Color>)
-
-private fun areaPaint(slots: Int, shares: Map<LifeArea, Int>, outlineGaps: Boolean): AreaPaint {
-    val active = LifeArea.entries.map { it to (shares[it] ?: 0) }.filter { it.second > 0 }
-    if (slots <= 0 || active.isEmpty()) {
-        val outlined = if (outlineGaps) active.map { areaVisual(it.first).color } else emptyList()
-        return AreaPaint(emptyList(), outlined)
-    }
-    val total = active.sumOf { it.second }.toFloat()
-    val exact = active.map { (area, count) -> area to (slots * count / total) }
-    val counts = exact.associate { it.first to it.second.toInt() }.toMutableMap()
-    var left = slots - counts.values.sum()
-    exact.sortedByDescending { it.second - it.second.toInt() }.forEach { (area, _) ->
-        if (left <= 0) return@forEach
-        counts[area] = counts.getValue(area) + 1
-        left -= 1
-    }
-    val buckets = LifeArea.entries.mapNotNull { area ->
-        val count = counts[area] ?: return@mapNotNull null
-        if (count <= 0) null else MutableList(count) { areaVisual(area).color }
-    }
-    val colors = buildList {
-        while (size < slots && buckets.any { it.isNotEmpty() }) {
-            buckets.forEach { bucket ->
-                if (bucket.isNotEmpty() && size < slots) add(bucket.removeAt(0))
-            }
-        }
-    }
-    val outlined = if (outlineGaps) {
-        active.map { it.first }.filter { counts[it] == null || counts.getValue(it) == 0 }.map { areaVisual(it).color }
-    } else {
-        emptyList()
-    }
-    return AreaPaint(colors, outlined)
+private fun leadingArea(counts: Map<LifeArea, Int>): LifeArea? {
+    val top = counts.values.maxOrNull() ?: return null
+    if (top <= 0) return null
+    return LifeArea.entries.firstOrNull { (counts[it] ?: 0) == top }
 }
 
-private fun areaShares(snapshot: HiveSnapshot, start: LocalDate?): Map<LifeArea, Int> {
-    val areas = snapshot.habits.associate { it.id to it.area }
-    if (areas.isEmpty()) return emptyMap()
-    return snapshot.logs
-        .asSequence()
-        .filter { log ->
-            log.completed &&
-                !log.day.isAfter(snapshot.today) &&
-                (start == null || !log.day.isBefore(start))
-        }
-        .mapNotNull { areas[it.habitId] }
-        .groupingBy { it }
-        .eachCount()
-}
-
-private fun honeySince(snapshot: HiveSnapshot, start: LocalDate?): Int {
-    val cycleId = snapshot.cycle?.id ?: return 0
-    return snapshot.honeyLedger.sumOf { item ->
-        if (item.amount <= 0 || item.cycleId != cycleId) return@sumOf 0
-        if (item.day.isAfter(snapshot.today)) return@sumOf 0
-        if (start != null && item.day.isBefore(start)) return@sumOf 0
-        item.amount
-    }
+private fun collectionSubtitle(filled: Int, leading: LifeArea?): String {
+    val cells = if (filled == 1) "1 cell" else "$filled cells"
+    return if (leading == null) cells else "$cells · ${leading.shortLabel()} leads"
 }
 
 private fun LifeArea.shortLabel(): String = when (this) {

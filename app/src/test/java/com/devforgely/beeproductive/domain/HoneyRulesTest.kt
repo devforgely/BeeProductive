@@ -3,6 +3,8 @@ package com.devforgely.beeproductive.domain
 import com.devforgely.beeproductive.domain.model.CombModel
 import com.devforgely.beeproductive.domain.model.CycleStage
 import com.devforgely.beeproductive.domain.model.HoneyRules
+import com.devforgely.beeproductive.domain.model.LifeArea
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -58,6 +60,25 @@ class HoneyRulesTest {
     @Test
     fun aFinishedGoalFillsOneCell() {
         assertEquals(1, HoneyRules.cellsForHoney(HoneyRules.HABIT_HONEY))
+    }
+
+    @Test
+    fun royalJellyGrantsOncePerAreaWeekAndRevokesOnUndo() {
+        assertEquals(50, HoneyRules.ROYAL_JELLY_HONEY)
+        assertEquals(7, HoneyRules.ROYAL_JELLY_WEEK_DAYS)
+        assertTrue(HoneyRules.shouldGrantRoyalJelly(7, alreadyGranted = false))
+        assertFalse(HoneyRules.shouldGrantRoyalJelly(7, alreadyGranted = true))
+        assertFalse(HoneyRules.shouldGrantRoyalJelly(6, alreadyGranted = false))
+        assertTrue(HoneyRules.shouldRevokeRoyalJelly(6, granted = true))
+        assertFalse(HoneyRules.shouldRevokeRoyalJelly(7, granted = true))
+        assertFalse(HoneyRules.shouldRevokeRoyalJelly(6, granted = false))
+        assertEquals(
+            "royal_jelly:HEALTH_ENERGY:2026-12-14",
+            HoneyRules.royalJellyReason(
+                LifeArea.HEALTH_ENERGY,
+                LocalDate.of(2026, 12, 14),
+            ),
+        )
     }
 
     @Test

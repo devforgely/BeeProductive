@@ -13,10 +13,19 @@ data class AreaVisual(
 
 fun areaVisual(area: LifeArea): AreaVisual = when (area) {
     LifeArea.HEALTH_ENERGY -> AreaVisual(areaIconRes(LifeAreaIcons.defaultKey(area)), Color(0xFFE36B6B))
-    LifeArea.MIND_FOCUS -> AreaVisual(areaIconRes(LifeAreaIcons.defaultKey(area)), Color(0xFF8B7CDB))
-    LifeArea.WORK_GOALS -> AreaVisual(areaIconRes(LifeAreaIcons.defaultKey(area)), Color(0xFF5B8DEF))
-    LifeArea.CREATIVITY -> AreaVisual(areaIconRes(LifeAreaIcons.defaultKey(area)), Color(0xFF6FBF73))
-    LifeArea.REST -> AreaVisual(areaIconRes(LifeAreaIcons.defaultKey(area)), Color(0xFF6C7BD6))
+    LifeArea.MIND_FOCUS -> AreaVisual(areaIconRes(LifeAreaIcons.defaultKey(area)), Color(0xFF8B4DDB))
+    LifeArea.WORK_GOALS -> AreaVisual(areaIconRes(LifeAreaIcons.defaultKey(area)), Color(0xFF2F7FE0))
+    LifeArea.CREATIVITY -> AreaVisual(areaIconRes(LifeAreaIcons.defaultKey(area)), Color(0xFF3CB4A8))
+    LifeArea.REST -> AreaVisual(areaIconRes(LifeAreaIcons.defaultKey(area)), Color(0xFFD4922A))
+}
+
+@DrawableRes
+fun areaHiveCellRes(area: LifeArea): Int = when (area) {
+    LifeArea.HEALTH_ENERGY -> R.drawable.ic_hive_cell_health
+    LifeArea.MIND_FOCUS -> R.drawable.ic_hive_cell_mind
+    LifeArea.WORK_GOALS -> R.drawable.ic_hive_cell_work
+    LifeArea.CREATIVITY -> R.drawable.ic_hive_cell_creativity
+    LifeArea.REST -> R.drawable.ic_hive_cell_rest
 }
 
 fun habitVisual(area: LifeArea, iconKey: String?): AreaVisual {

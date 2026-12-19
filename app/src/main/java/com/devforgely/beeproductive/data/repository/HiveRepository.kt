@@ -163,6 +163,10 @@ class HiveRepository @Inject constructor(
             dao.retireHabit(habitId)
         }
         notifications.syncGoalReminder(habitId)
+        if (finished) {
+            val area = runCatching { LifeArea.valueOf(entity.lifeArea) }.getOrNull()
+            if (area != null) grantRoyalJellyIfEarned(cycle.id, area)
+        }
         val snap = observe().first()
         val habit = snap.habits.firstOrNull { it.id == habitId }
         val due = snap.activeHabits.filter { it.dueOn(snap.today) }
@@ -172,7 +176,7 @@ class HiveRepository @Inject constructor(
         return GoalCompletion(
             saved = true,
             honey = if (finished) HoneyRules.HABIT_HONEY else 0,
-            cells = if (finished) HoneyRules.cellsForHoney(HoneyRules.HABIT_HONEY) else 0,
+            cells = if (finished) 1 else 0,
             celebrate = areaDone || dayDone,
             ledgerId = ledgerId,
             finished = finished,
@@ -198,8 +202,27 @@ class HiveRepository @Inject constructor(
             }
             dao.restoreHabit(habitId)
             notifications.syncGoalReminder(habitId)
+            val habit = dao.habit(habitId)
+            val area = habit?.let { runCatching { LifeArea.valueOf(it.lifeArea) }.getOrNull() }
+            if (area != null) revokeRoyalJellyIfBroken(cycle.id, area)
         }
         return true
+    }
+
+    private suspend fun grantRoyalJellyIfEarned(cycleId: Long, area: LifeArea) {
+        val snap = observe().first()
+        val reason = HoneyRules.royalJellyReason(area, snap.weekMonday())
+        val alreadyGranted = dao.ledgerByReason(cycleId, reason) != null
+        if (!HoneyRules.shouldGrantRoyalJelly(snap.areaWeekDays(area), alreadyGranted)) return
+        grant(cycleId, snap.today.toString(), HoneyRules.ROYAL_JELLY_HONEY, reason)
+    }
+
+    private suspend fun revokeRoyalJellyIfBroken(cycleId: Long, area: LifeArea) {
+        val snap = observe().first()
+        val reason = HoneyRules.royalJellyReason(area, snap.weekMonday())
+        val granted = dao.ledgerByReason(cycleId, reason)
+        if (!HoneyRules.shouldRevokeRoyalJelly(snap.areaWeekDays(area), granted != null)) return
+        granted?.let { dao.deleteLedgerEntry(it.id) }
     }
 
     suspend fun saveGoal(habitId: Long, draft: GoalDraft): Boolean {
@@ -561,7 +584,7 @@ private fun Header.toSnapshot(
     val logEntities = chunk?.logs.orEmpty()
     val todayKey = today.toString()
     val logs = logEntities.map {
-        LogItem(it.habitId, LocalDate.parse(it.day), it.completed)
+        LogItem(it.habitId, LocalDate.parse(it.day), it.completed, it.id)
     }
     val todayLogs = logEntities.filter { it.day == todayKey }.associateBy { it.habitId }
     val skippedToday = todayLogs.values

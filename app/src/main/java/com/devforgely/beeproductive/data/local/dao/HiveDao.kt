@@ -147,6 +147,9 @@ interface HiveDao {
     @Query("SELECT * FROM nectar_ledger WHERE cycleId = :cycleId AND day = :day AND reason = :reason AND amount = :amount ORDER BY id DESC LIMIT 1")
     suspend fun latestLedgerEntry(cycleId: Long, day: String, reason: String, amount: Int): HoneyLedgerEntryEntity?
 
+    @Query("SELECT * FROM nectar_ledger WHERE cycleId = :cycleId AND reason = :reason LIMIT 1")
+    suspend fun ledgerByReason(cycleId: Long, reason: String): HoneyLedgerEntryEntity?
+
     @Query("DELETE FROM nectar_ledger WHERE id = :id")
     suspend fun deleteLedgerEntry(id: Long): Int
 

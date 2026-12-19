@@ -3,52 +3,34 @@
     android:height="36dp"
     android:viewportWidth="36"
     android:viewportHeight="36">
-
-    <!-- Soft drop shadow -->
     <path
-        android:fillColor="#334C1D95"
+        android:fillColor="#331A4A99"
         android:pathData="M18,5 L30.56,12.25 L30.56,26.75 L18,34 L5.44,26.75 L5.44,12.25 Z" />
-
-    <!-- Outer hexagon base -->
     <path
-        android:fillColor="#7C3AED"
+        android:fillColor="#2F7FE0"
         android:pathData="M18,3 L30.56,10.25 L30.56,24.75 L18,32 L5.44,24.75 L5.44,10.25 Z" />
-
-    <!-- Top bevel highlight (catches light) -->
     <path
-        android:fillColor="#C4B5FD"
+        android:fillColor="#8FBEF3"
         android:pathData="M5.44,10.25 L18,3 L30.56,10.25 L27.09,12.25 L18,7 L8.91,12.25 Z" />
-
-    <!-- Right & bottom-right shadow bevel -->
     <path
-        android:fillColor="#5B21B6"
+        android:fillColor="#1F5BB0"
         android:pathData="M30.56,10.25 L30.56,24.75 L18,32 L18,28 L27.09,22.75 L27.09,12.25 Z" />
-
-    <!-- Bottom-left mid-tone bevel -->
     <path
-        android:fillColor="#6D28D9"
+        android:fillColor="#2668C4"
         android:pathData="M5.44,24.75 L18,32 L18,28 L8.91,22.75 Z" />
-
-    <!-- Inner glowing core hexagon -->
     <path
-        android:fillColor="#9D6BFF"
-        android:strokeColor="#EDE9FE"
+        android:fillColor="#5A9AE8"
+        android:strokeColor="#E8F2FC"
         android:strokeWidth="0.75"
         android:pathData="M18,7 L27.09,12.25 L27.09,22.75 L18,28 L8.91,22.75 L8.91,12.25 Z" />
-
-    <!-- Primary curved 4-point elite star -->
     <path
         android:fillColor="#FFFFFF"
         android:pathData="M18,11.3 Q18.5,17 24.2,17.5 Q18.5,18 18,23.7 Q17.5,18 11.8,17.5 Q17.5,17 18,11.3 Z" />
-
-    <!-- Secondary accent glint -->
     <path
-        android:fillColor="#F3E8FF"
+        android:fillColor="#E8F2FC"
         android:pathData="M22.8,11.4 Q23,12.8 24.4,13 Q23,13.2 22.8,14.6 Q22.6,13.2 21.2,13 Q22.6,12.8 22.8,11.4 Z" />
-
-    <!-- Crisp outer border -->
     <path
-        android:strokeColor="#4C1D95"
+        android:strokeColor="#1A4A8A"
         android:strokeWidth="0.9"
         android:strokeLineJoin="round"
         android:pathData="M18,3 L30.56,10.25 L30.56,24.75 L18,32 L5.44,24.75 L5.44,10.25 Z" />

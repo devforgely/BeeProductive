@@ -68,6 +68,73 @@ class HiveSnapshotTest {
     }
 
     @Test
+    fun areaWeekDaysCountUniqueDaysThisWeekAndIgnoreGaps() {
+        val monday = LocalDate.of(2026, 12, 7)
+        val wednesday = monday.plusDays(2)
+        val snapshot = HiveSnapshot(
+            habits = listOf(habit(1), habit(2, LifeArea.MIND_FOCUS)),
+            logs = listOf(
+                LogItem(1, monday, true),
+                LogItem(1, wednesday, true),
+                LogItem(2, wednesday, true),
+            ),
+            today = wednesday,
+        )
+        assertEquals(2, snapshot.areaWeekDays(LifeArea.HEALTH_ENERGY))
+        assertEquals(1, snapshot.areaWeekDays(LifeArea.MIND_FOCUS))
+        assertEquals(2, snapshot.areaWeekCompletions(LifeArea.HEALTH_ENERGY))
+        assertEquals(1, snapshot.areaRun(LifeArea.HEALTH_ENERGY))
+    }
+
+    @Test
+    fun hiveCellsFollowFinishedGoalsAndSpanFilters() {
+        val monday = LocalDate.of(2026, 12, 7)
+        val lastMonth = LocalDate.of(2026, 11, 30)
+        val snapshot = HiveSnapshot(
+            habits = listOf(habit(1), habit(2, LifeArea.WORK_GOALS)),
+            logs = listOf(
+                LogItem(1, lastMonth, true),
+                LogItem(1, monday, true),
+                LogItem(2, monday.plusDays(1), true),
+                LogItem(2, monday.plusDays(1), false),
+            ),
+            today = monday.plusDays(2),
+        )
+        assertEquals(3, snapshot.hiveCells().size)
+        assertEquals(2, snapshot.hiveCellsSince(monday).size)
+        assertEquals(1, snapshot.hiveCellsSince(monday.withDayOfMonth(1)).count { it.area == LifeArea.WORK_GOALS })
+        assertEquals(2, snapshot.areaCellCounts()[LifeArea.HEALTH_ENERGY])
+        assertEquals(1, snapshot.areaCellCounts(monday)[LifeArea.WORK_GOALS])
+    }
+
+    @Test
+    fun celebrationMajorityPrefersTheTopAreaThenTheLatestTie() {
+        val snapshot = HiveSnapshot(
+            habits = listOf(
+                habit(1),
+                habit(2),
+                habit(3, LifeArea.MIND_FOCUS),
+            ),
+            logs = listOf(
+                LogItem(1, today, true, 1),
+                LogItem(2, today, true, 2),
+                LogItem(3, today, true, 3),
+            ),
+            today = today,
+        )
+        assertEquals(LifeArea.HEALTH_ENERGY, snapshot.celebrationMajorityArea())
+        assertEquals(3, snapshot.celebrationRoundCells())
+        val tied = snapshot.copy(
+            logs = listOf(
+                LogItem(1, today, true, 1),
+                LogItem(3, today, true, 4),
+            ),
+        )
+        assertEquals(LifeArea.MIND_FOCUS, tied.celebrationMajorityArea())
+        assertEquals(null, HiveSnapshot(today = today).celebrationMajorityArea())
+    }
+
+    @Test
     fun streakDaysIncludeRepairedDays() {
         val yesterday = today.minusDays(1)
         val snapshot = HiveSnapshot(
@@ -81,11 +148,11 @@ class HiveSnapshotTest {
         assertEquals(2, snapshot.streak)
     }
 
-    private fun habit(id: Long) = HabitItem(
+    private fun habit(id: Long, area: LifeArea = LifeArea.HEALTH_ENERGY) = HabitItem(
         id = id,
         title = "H$id",
         description = "",
-        area = LifeArea.HEALTH_ENERGY,
+        area = area,
         active = true,
         doneToday = false,
     )

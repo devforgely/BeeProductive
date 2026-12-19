@@ -1,7 +1,9 @@
 package com.devforgely.beeproductive.domain.model
 
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import java.time.temporal.TemporalAdjusters
 
 data class BeeProfile(
     val name: String,
@@ -108,6 +110,13 @@ data class LogItem(
     val habitId: Long,
     val day: LocalDate,
     val completed: Boolean,
+    val id: Long = 0,
+)
+
+data class HiveCell(
+    val habitId: Long,
+    val day: LocalDate,
+    val area: LifeArea,
 )
 
 data class HiveSnapshot(
@@ -178,10 +187,49 @@ data class HiveSnapshot(
         return StreakCalculator.current(today, met, emptySet())
     }
 
-    fun honeyOn(day: LocalDate): Int {
-        val id = cycle?.id ?: return 0
-        return honeyLedger.filter { it.cycleId == id && it.day == day && it.amount > 0 }.sumOf { it.amount }
+    fun weekMonday(): LocalDate = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+
+    fun areaWeekGoalDays(): List<LocalDate> {
+        val monday = weekMonday()
+        return (0..6).map { monday.plusDays(it.toLong()) }
     }
+
+    fun areaWeekDays(area: LifeArea): Int =
+        areaWeekGoalDays().count { day -> !day.isAfter(today) && completionsOn(area, day) > 0 }
+
+    fun areaWeekCompletions(area: LifeArea): Int =
+        areaWeekGoalDays().filter { !it.isAfter(today) }.sumOf { completionsOn(area, it) }
+
+    fun hiveCells(): List<HiveCell> {
+        val areas = habits.associate { it.id to it.area }
+        return logs
+            .filter { it.completed && !it.day.isAfter(today) }
+            .mapNotNull { log -> areas[log.habitId]?.let { HiveCell(log.habitId, log.day, it) } }
+    }
+
+    fun hiveCellsSince(start: LocalDate?): List<HiveCell> =
+        hiveCells().filter { start == null || !it.day.isBefore(start) }
+
+    fun areaCellCounts(start: LocalDate? = null): Map<LifeArea, Int> =
+        hiveCellsSince(start).groupingBy { it.area }.eachCount()
+
+    fun goalsDoneOn(day: LocalDate): Int = logs.count { it.completed && it.day == day }
+
+    fun celebrationMajorityArea(): LifeArea? {
+        val areas = habits.associate { it.id to it.area }
+        val todayLogs = logs.filter { it.completed && it.day == today && it.habitId in areas }
+        if (todayLogs.isEmpty()) return null
+        val counts = todayLogs.groupingBy { areas.getValue(it.habitId) }.eachCount()
+        val top = counts.values.maxOrNull() ?: return null
+        val tied = counts.filterValues { it == top }.keys
+        if (tied.size == 1) return tied.first()
+        return todayLogs
+            .filter { areas.getValue(it.habitId) in tied }
+            .maxByOrNull { it.id }
+            ?.let { areas.getValue(it.habitId) }
+    }
+
+    fun celebrationRoundCells(): Int = goalsDoneOn(today)
 
     val repairPlan: RepairPlan?
         get() {

@@ -47,6 +47,8 @@ import com.devforgely.beeproductive.ui.calendar.CalendarView
 import com.devforgely.beeproductive.ui.celebrate.CelebrationView
 import com.devforgely.beeproductive.ui.focus.FocusView
 import com.devforgely.beeproductive.domain.model.HabitTimeSlot
+import com.devforgely.beeproductive.domain.model.LifeArea
+import com.devforgely.beeproductive.ui.common.areaVisual
 import com.devforgely.beeproductive.ui.goal.GoalEditorView
 import com.devforgely.beeproductive.ui.hive.HiveView
 import com.devforgely.beeproductive.ui.home.HomeView
@@ -148,9 +150,15 @@ private fun HiveNavHost(startRoute: String) {
                         route = Routes.QUEST,
                         arguments = listOf(navArgument("area") { type = NavType.StringType }),
                     ) { backStack ->
-                        InsetPage(navigationBar = false) {
+                        val areaName = backStack.arguments?.getString("area").orEmpty()
+                        val areaColor = runCatching { LifeArea.valueOf(areaName) }.getOrNull()
+                            ?.let { areaVisual(it).color }
+                        InsetPage(
+                            navigationBar = false,
+                            background = areaColor?.let { SolidColor(it) },
+                        ) {
                             QuestDetailView(
-                                areaName = backStack.arguments?.getString("area").orEmpty(),
+                                areaName = areaName,
                                 onBack = { nav.popBackStack() },
                             )
                         }

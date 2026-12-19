@@ -1,5 +1,8 @@
 package com.devforgely.beeproductive.ui.quest
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -10,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.WindowInsets
@@ -27,9 +29,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
@@ -55,28 +60,42 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import com.airbnb.lottie.compose.LottieAnimation
+import com.airbnb.lottie.compose.LottieConstants
+import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import com.devforgely.beeproductive.R
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.devforgely.beeproductive.core.components.SoftCard
 import com.devforgely.beeproductive.core.theme.CombLine
 import com.devforgely.beeproductive.core.theme.Cream
-import com.devforgely.beeproductive.core.theme.HiveInk
 import com.devforgely.beeproductive.core.theme.HoneyGold
 import com.devforgely.beeproductive.core.theme.Ink
 import com.devforgely.beeproductive.core.theme.InkSoft
 import com.devforgely.beeproductive.core.theme.SageDeep
 import com.devforgely.beeproductive.core.theme.Wax
 import com.devforgely.beeproductive.core.theme.WaxShadow
+import com.devforgely.beeproductive.domain.model.HabitItem
+import com.devforgely.beeproductive.domain.model.HabitRepeat
 import com.devforgely.beeproductive.domain.model.HiveSnapshot
+import com.devforgely.beeproductive.domain.model.HoneyRules
 import com.devforgely.beeproductive.domain.model.LifeArea
+import com.devforgely.beeproductive.domain.model.dueOn
 import com.devforgely.beeproductive.ui.HiveViewModel
 import com.devforgely.beeproductive.ui.common.HiveBackButton
 import com.devforgely.beeproductive.ui.common.PaperPage
 import com.devforgely.beeproductive.ui.common.areaVisual
+import com.devforgely.beeproductive.ui.common.habitVisual
+import com.devforgely.beeproductive.ui.onboarding.BeeIdleAnimationId
+import com.devforgely.beeproductive.ui.onboarding.rememberBeeTraitsComposition
 import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 import kotlin.math.cos
 import kotlin.math.sin
+
+private val DayFormat = DateTimeFormatter.ofPattern("MMM d")
 
 private val milestoneDays = listOf(1, 3, 5, 7)
 
@@ -100,7 +119,7 @@ fun QuestListView(
 
 @Composable
 private fun QuestCard(snapshot: HiveSnapshot, area: LifeArea, onClick: () -> Unit) {
-    val goals = snapshot.habitsIn(area)
+    val goals = snapshot.habitsIn(area).filter { it.dueOn(snapshot.today) }
     val done = goals.count { it.doneToday }
     val visual = areaVisual(area)
     val shape = RoundedCornerShape(20.dp)
@@ -141,13 +160,18 @@ private fun QuestCard(snapshot: HiveSnapshot, area: LifeArea, onClick: () -> Uni
                 style = MaterialTheme.typography.titleMedium,
             )
             Text(
-                text = if (done == goals.size && goals.isNotEmpty()) {
-                    "$done of ${goals.size} goals · Full comb!"
-                } else {
-                    "$done of ${goals.size} goals today"
+                text = when {
+                    goals.isEmpty() -> "No goals today"
+                    done == goals.size -> "$done of ${goals.size} goals · Full comb!"
+                    else -> "$done of ${goals.size} goals today"
                 },
                 color = if (done == goals.size && goals.isNotEmpty()) SageDeep else InkSoft,
                 style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                text = "${snapshot.areaWeekDays(area)} of 7 days this week",
+                color = InkSoft,
+                style = MaterialTheme.typography.bodySmall,
             )
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -176,30 +200,43 @@ fun QuestDetailView(
     val area = runCatching { LifeArea.valueOf(areaName) }.getOrNull()
     val snapshot by viewModel.snapshot.collectAsState()
     val navigationBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    Box(Modifier.fillMaxSize()) {
-        Row(
+    val areaColor = area?.let { areaVisual(it).color }
+    val pageColor = areaColor ?: Cream
+    val sheetColor = areaColor?.let { lerp(Color.White, it, 0.22f) } ?: Cream
+    AreaStatusBar(lightIcons = areaColor != null)
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(pageColor),
+    ) {
+        Column(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(horizontal = 20.dp)
+                .padding(top = 16.dp, bottom = 12.dp),
         ) {
-            HiveBackButton(onBack)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HiveBackButton(onBack)
+                if (area != null) {
+                    Text(
+                        text = area.label,
+                        modifier = Modifier.padding(start = 12.dp),
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
+                }
+            }
             if (area != null) {
-                Text(
-                    text = area.label,
-                    modifier = Modifier.padding(start = 12.dp),
-                    color = HiveInk,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.headlineSmall,
-                )
+                Spacer(Modifier.height(12.dp))
+                AreaCoach(snapshot, area)
             }
         }
         val sheet = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp)
         Column(
             Modifier
-                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .fillMaxHeight(0.65f)
+                .weight(1f)
                 .shadow(
                     elevation = 16.dp,
                     shape = sheet,
@@ -207,19 +244,244 @@ fun QuestDetailView(
                     spotColor = WaxShadow.copy(alpha = 0.18f),
                 )
                 .clip(sheet)
-                .background(Cream)
+                .background(sheetColor)
+                .padding(top = 22.dp)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 18.dp, top = 22.dp, end = 18.dp, bottom = 22.dp + navigationBottom),
+                .padding(start = 18.dp, end = 18.dp, bottom = 22.dp + navigationBottom),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (area == null) {
                 Text("That life area has flown off.", color = InkSoft)
             } else {
+                TodayGoals(snapshot, area)
                 WeekChart(snapshot, area)
-                Milestones(snapshot.areaRun(area))
+                Milestones(snapshot.areaWeekDays(area))
             }
         }
     }
+}
+
+@Composable
+private fun AreaStatusBar(lightIcons: Boolean) {
+    val view = LocalView.current
+    if (view.isInEditMode) return
+    SideEffect {
+        val window = view.context.findActivity()?.window ?: return@SideEffect
+        WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !lightIcons
+    }
+    DisposableEffect(lightIcons) {
+        onDispose {
+            val window = view.context.findActivity()?.window ?: return@onDispose
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = true
+        }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+@Composable
+private fun AreaCoach(snapshot: HiveSnapshot, area: LifeArea) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CoachBee(Modifier.size(92.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = areaCoachSpeech(snapshot, area),
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color.White.copy(alpha = 0.88f))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            color = Ink,
+            fontWeight = FontWeight.Medium,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+@Composable
+private fun CoachBee(modifier: Modifier = Modifier) {
+    val idle by rememberBeeTraitsComposition(BeeIdleAnimationId)
+    val progress by animateLottieCompositionAsState(
+        composition = idle,
+        iterations = LottieConstants.IterateForever,
+    )
+    Box(modifier, contentAlignment = Alignment.Center) {
+        if (idle == null) {
+            Image(
+                painter = painterResource(R.drawable.bee_avatar),
+                contentDescription = "Bee",
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            LottieAnimation(
+                composition = idle,
+                progress = { progress },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+private fun areaCoachSpeech(snapshot: HiveSnapshot, area: LifeArea): String {
+    val days = snapshot.areaWeekDays(area)
+    val dueToday = snapshot.habitsIn(area).filter { it.dueOn(snapshot.today) }
+    val remainingToday = dueToday.count { !it.doneToday }
+    val name = snapshot.bee?.name ?: "Your bee"
+    return when {
+        days >= HoneyRules.ROYAL_JELLY_WEEK_DAYS ->
+            "$name is buzzing. A full ${area.label} week earned Royal Jelly."
+        days == HoneyRules.ROYAL_JELLY_WEEK_DAYS - 1 && remainingToday > 0 ->
+            "Finish today's ${area.label} goals to fill the week and earn Royal Jelly."
+        dueToday.isEmpty() && snapshot.habitsIn(area).isEmpty() ->
+            "Add a ${area.label} goal to start filling this week."
+        dueToday.isEmpty() && days == 0 ->
+            "The ${area.label} goals below are waiting for their day."
+        dueToday.isEmpty() ->
+            "The ${area.label} goals below can add another day this week."
+        remainingToday > 0 ->
+            "$remainingToday ${area.label} ${if (remainingToday == 1) "goal" else "goals"} still open today."
+        days == 0 ->
+            "Today's ${area.label} comb is full. That starts this week's first day."
+        else ->
+            "Today's ${area.label} comb is full. Nice work keeping the week going."
+    }
+}
+
+@Composable
+private fun TodayGoals(snapshot: HiveSnapshot, area: LifeArea) {
+    val areaGoals = snapshot.habitsIn(area)
+    val dueToday = areaGoals.filter { it.dueOn(snapshot.today) }
+    val later = areaGoals.filterNot { it.dueOn(snapshot.today) }
+    val visual = areaVisual(area)
+    DetailCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Today",
+                modifier = Modifier.weight(1f),
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                text = if (dueToday.isEmpty()) "None due" else "${dueToday.count { it.doneToday }} of ${dueToday.size}",
+                color = InkSoft,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        when {
+            dueToday.isEmpty() && later.isEmpty() -> {
+                Text("No goals in this area.", color = InkSoft, style = MaterialTheme.typography.bodyMedium)
+            }
+            else -> {
+                dueToday.forEachIndexed { index, goal ->
+                    if (index > 0) Spacer(Modifier.height(10.dp))
+                    GoalRow(
+                        goal = goal,
+                        visualColor = visual.color,
+                        filled = goal.doneToday,
+                        subtitle = null,
+                    )
+                }
+                if (later.isNotEmpty()) {
+                    if (dueToday.isNotEmpty()) {
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            "Other goals",
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    later.forEachIndexed { index, goal ->
+                        if (index > 0) Spacer(Modifier.height(10.dp))
+                        GoalRow(
+                            goal = goal,
+                            visualColor = visual.color,
+                            filled = false,
+                            subtitle = goalScheduleLabel(goal, snapshot.today),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GoalRow(
+    goal: HabitItem,
+    visualColor: Color,
+    filled: Boolean,
+    subtitle: String?,
+) {
+    val icon = habitVisual(goal.area, goal.iconKey)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(visualColor.copy(alpha = 0.18f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(icon.icon),
+                contentDescription = null,
+                modifier = Modifier.size(28.dp),
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = goal.title,
+                color = if (filled) InkSoft else Ink,
+                fontWeight = FontWeight.Medium,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    color = InkSoft,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+        GoalHex(filled = filled, color = visualColor, modifier = Modifier.size(18.dp))
+    }
+}
+
+private fun goalScheduleLabel(goal: HabitItem, today: LocalDate): String {
+    val next = nextDueDate(goal, today)
+    val date = goal.scheduledDate
+    return when {
+        next != null && next.isAfter(today) ->
+            "Next ${next.format(DayFormat)} · ${goal.repeat.homeLabel}"
+        goal.repeat == HabitRepeat.NONE && date != null && date.isBefore(today) ->
+            "Was due ${date.format(DayFormat)}"
+        goal.keepUntilComplete -> "Until complete"
+        else -> goal.repeat.label
+    }
+}
+
+private fun nextDueDate(goal: HabitItem, today: LocalDate): LocalDate? {
+    if (goal.dueOn(today)) return today
+    if (goal.keepUntilComplete) return today
+    val start = goal.scheduledDate ?: today
+    if (goal.repeat == HabitRepeat.NONE) {
+        return start.takeUnless { it.isBefore(today) }
+    }
+    var day = if (start.isAfter(today)) start else today.plusDays(1)
+    repeat(370) {
+        if (dueOn(goal.repeat, goal.scheduledDate, goal.keepUntilComplete, day)) return day
+        day = day.plusDays(1)
+    }
+    return null
 }
 
 @Composable
@@ -250,11 +512,11 @@ private fun WeekChart(snapshot: HiveSnapshot, area: LifeArea) {
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(14.dp))
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(176.dp),
+                .height(132.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.Bottom,
         ) {
@@ -277,7 +539,7 @@ private fun WeekChart(snapshot: HiveSnapshot, area: LifeArea) {
                     Box(
                         Modifier
                             .width(32.dp)
-                            .height((if (upcoming) 8f else 14f + 86f * fraction).dp)
+                            .height((if (upcoming) 8f else 12f + 58f * fraction).dp)
                             .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
                             .background(
                                 when {
@@ -318,8 +580,8 @@ private fun WeekChart(snapshot: HiveSnapshot, area: LifeArea) {
 }
 
 @Composable
-private fun Milestones(run: Int) {
-    val reached = milestoneDays.lastOrNull { run >= it }
+private fun Milestones(weekDays: Int) {
+    val reached = milestoneDays.lastOrNull { weekDays >= it }
     val cellWidth = 60.dp
     DetailCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -343,7 +605,7 @@ private fun Milestones(run: Int) {
                     .height(51.dp),
             ) {
                 val y = size.height / 2f
-                val reachedIndex = milestoneDays.indexOfLast { run >= it }
+                val reachedIndex = milestoneDays.indexOfLast { weekDays >= it }
                 val fraction = if (reachedIndex <= 0) 0f else reachedIndex.toFloat() / milestoneDays.lastIndex
                 drawLine(
                     color = Color(0xFFE4DDD4),
@@ -365,7 +627,7 @@ private fun Milestones(run: Int) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 milestoneDays.forEach { day ->
                     Box(Modifier.width(cellWidth), contentAlignment = Alignment.Center) {
-                        MilestoneMark(reached = run >= day)
+                        MilestoneMark(reached = weekDays >= day)
                     }
                 }
             }
@@ -383,7 +645,23 @@ private fun Milestones(run: Int) {
                 )
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = if (weekDays >= HoneyRules.ROYAL_JELLY_WEEK_DAYS) {
+                "This week's comb is full."
+            } else {
+                val next = milestoneDays.first { weekDays < it }
+                val left = next - weekDays
+                if (left == 1) {
+                    "One more day reaches the $next-day mark."
+                } else {
+                    "$left more days reach the $next-day mark."
+                }
+            },
+            color = InkSoft,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(12.dp))
         Row(
             Modifier
                 .fillMaxWidth()
@@ -403,16 +681,16 @@ private fun Milestones(run: Int) {
                     val body = SpanStyle(fontWeight = FontWeight.Bold, color = Ink)
                     val stronger = SpanStyle(fontWeight = FontWeight.ExtraBold, color = Ink)
                     val royal = SpanStyle(fontWeight = FontWeight.ExtraBold, color = Color(0xFFC98115))
-                    if (run >= milestoneDays.last()) {
+                    if (weekDays >= milestoneDays.last()) {
                         withStyle(body) { append("A ") }
                         withStyle(royal) { append("Royal Jelly") }
-                        withStyle(body) { append(" cell is yours (+50 honey)") }
+                        withStyle(body) { append(" cell is yours (+${HoneyRules.ROYAL_JELLY_HONEY} honey)") }
                     } else {
                         withStyle(body) { append("Reach ") }
                         withStyle(stronger) { append("7 days") }
-                        withStyle(body) { append(" to unlock a ") }
+                        withStyle(body) { append(" this week to unlock a ") }
                         withStyle(royal) { append("Royal Jelly") }
-                        withStyle(body) { append(" cell (+50 honey)") }
+                        withStyle(body) { append(" cell (+${HoneyRules.ROYAL_JELLY_HONEY} honey)") }
                     }
                 },
                 style = MaterialTheme.typography.bodyMedium,

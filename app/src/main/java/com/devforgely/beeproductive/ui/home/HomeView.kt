@@ -226,7 +226,7 @@ fun HomeView(
         if (snapshot.energyShown < HoneyRules.ENERGY_CAP) return
         energyCelebrateLocked = true
         pendingCelebrate = null
-        onCelebrate(HoneyRules.ENERGY_CAP, HoneyRules.cellsForHoney(HoneyRules.ENERGY_CAP))
+        onCelebrate(HoneyRules.ENERGY_CAP, snapshot.celebrationRoundCells())
         viewModel.claimForage()
     }
     LaunchedEffect(snapshot.energyShown) {

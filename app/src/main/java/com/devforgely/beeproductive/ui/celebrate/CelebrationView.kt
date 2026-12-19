@@ -70,11 +70,12 @@ import com.devforgely.beeproductive.domain.model.BeeProfile
 import com.devforgely.beeproductive.domain.model.CycleStage
 import com.devforgely.beeproductive.domain.model.CycleView
 import com.devforgely.beeproductive.domain.model.HabitItem
-import com.devforgely.beeproductive.domain.model.HiveProgress
 import com.devforgely.beeproductive.domain.model.HiveSnapshot
 import com.devforgely.beeproductive.domain.model.HoneyLedgerItem
 import com.devforgely.beeproductive.domain.model.LifeArea
+import com.devforgely.beeproductive.domain.model.LogItem
 import com.devforgely.beeproductive.ui.HiveViewModel
+import com.devforgely.beeproductive.ui.common.areaHiveCellRes
 import com.devforgely.beeproductive.ui.onboarding.BeeCelebrateAnimationId
 import com.devforgely.beeproductive.ui.onboarding.rememberBeeTraitsComposition
 import java.time.LocalDate
@@ -116,9 +117,9 @@ private fun CelebrationView(
 ) {
     val beeName = snapshot.bee?.name ?: "Your bee"
     val goalCount = completedGoalCount(snapshot)
-    val filled = snapshot.cells.count { it.fill >= 1f }
-    val level = HiveProgress.level(filled)
-    val remaining = HiveProgress.cellsToNext(filled)
+    val filled = snapshot.hiveCells().size
+    val majority = snapshot.celebrationMajorityArea()
+    val roundCells = snapshot.celebrationRoundCells().coerceAtLeast(cells)
     val reduceMotion = rememberReduceMotion()
     val clock = remember { Animatable(if (reduceMotion) 1f else 0f) }
     LaunchedEffect(reduceMotion) {
@@ -223,12 +224,12 @@ private fun CelebrationView(
                 )
             }
             Reveal(clock.value, start = 0.28f, span = 0.42f, lift = lift) {
-                RewardCard(honey = honey, cells = cells)
+                RewardCard(honey = honey, cells = roundCells, area = majority)
             }
             Spacer(Modifier.height(cardGap))
             Reveal(clock.value, start = 0.4f, span = 0.36f, lift = lift * 0.45f) {
                 Text(
-                    text = hiveGrewLine(filled, remaining, level + 1),
+                    text = hiveGrewLine(filled, majority),
                     color = SubtitleBrown,
                     fontFamily = RubikFontFamily,
                     fontWeight = FontWeight.Medium,
@@ -270,7 +271,7 @@ private fun Reveal(
 }
 
 @Composable
-private fun RewardCard(honey: Int, cells: Int) {
+private fun RewardCard(honey: Int, cells: Int, area: LifeArea?) {
     val shape = RoundedCornerShape(32.dp)
     Row(
         Modifier
@@ -289,14 +290,16 @@ private fun RewardCard(honey: Int, cells: Int) {
     ) {
         Reward(
             value = "+$honey",
-            label = "Honey cells",
+            label = "Honey",
             icon = R.drawable.ic_reward_honey,
         )
-        Reward(
-            value = "+$cells",
-            label = "Hive cells",
-            icon = R.drawable.ic_reward_hive_cell,
-        )
+        if (area != null && cells > 0) {
+            Reward(
+                value = "+$cells",
+                label = "${area.shortLabel()} cell",
+                icon = areaHiveCellRes(area),
+            )
+        }
     }
 }
 
@@ -427,15 +430,24 @@ private fun celebrationBadge(count: Int): String = when (count) {
 private fun completedGoalCount(snapshot: HiveSnapshot): Int =
     snapshot.habits.count { it.doneToday }
 
-private fun hiveGrewLine(filled: Int, remaining: Int, nextLevel: Int) = buildAnnotatedString {
+private fun hiveGrewLine(filled: Int, area: LifeArea?) = buildAnnotatedString {
     val cellsLabel = if (filled == 1) "1 cell" else "$filled cells"
     val emphasis = SpanStyle(fontWeight = FontWeight.Bold, color = TitleBrown)
     append("Your hive grew to ")
     withStyle(emphasis) { append(cellsLabel) }
-    append(" • ")
-    withStyle(emphasis) { append(remaining.toString()) }
-    append(" more to ")
-    withStyle(emphasis) { append("Level $nextLevel") }
+    if (area != null) {
+        append(" • ")
+        withStyle(emphasis) { append(area.shortLabel()) }
+        append(" leads this round")
+    }
+}
+
+private fun LifeArea.shortLabel(): String = when (this) {
+    LifeArea.HEALTH_ENERGY -> "Health"
+    LifeArea.MIND_FOCUS -> "Mind"
+    LifeArea.WORK_GOALS -> "Work"
+    LifeArea.CREATIVITY -> "Create"
+    LifeArea.REST -> "Rest"
 }
 
 @Preview(
@@ -471,6 +483,11 @@ private fun CelebrationViewPreview() {
                 ),
                 honeyLedger = listOf(
                     HoneyLedgerItem(cycleId = 1L, day = today, amount = 40),
+                ),
+                logs = listOf(
+                    LogItem(1L, today, true, 1L),
+                    LogItem(2L, today, true, 2L),
+                    LogItem(3L, today, true, 3L),
                 ),
                 today = today,
             ),
